@@ -1,0 +1,23 @@
+# Lightsail deploy kit (contracts/network-surface.md). LEAVO_HOST and ACME_EMAIL come from .env.
+# No access log on purpose (FR-012a): Leavo's own request logs are size-capped by Docker.
+{
+	email {$ACME_EMAIL}
+}
+
+{$LEAVO_HOST} {
+	encode zstd gzip
+	# Metrics stay private; read them from the server with LEAVO_METRICS_TOKEN.
+	respond /metrics* 404
+	reverse_proxy leavo:8080
+}
+
+# Plain HTTP, by name or by IP: only the readiness check (for the external health check);
+# everything else is redirected to HTTPS. ACME HTTP challenges are handled by Caddy itself.
+http://{$LEAVO_HOST}, http:// {
+	handle /readyz {
+		reverse_proxy leavo:8080
+	}
+	handle {
+		redir https://{$LEAVO_HOST}{uri} 308
+	}
+}

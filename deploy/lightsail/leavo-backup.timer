@@ -1,0 +1,11 @@
+# 17:30 UTC (01:30 SGT), half an hour before Lightsail's 18:00 UTC automatic snapshot.
+[Unit]
+Description=Run the Leavo backup every night
+
+[Timer]
+OnCalendar=*-*-* 17:30:00 UTC
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

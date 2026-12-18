@@ -3,7 +3,7 @@
 - **Database**: Cloud SQL for PostgreSQL 15+, with automated backups. Connect Cloud Run to it
   through the Cloud SQL connector and use a Unix-socket `DATABASE_URL`, e.g.
   `postgres://leavo:<password>@/leavo?host=/cloudsql/<project>:<region>:<instance>`.
-- **App**: deploy `ghcr.io/leavo-hq/leavo:1` (mirror it to Artifact Registry if your policy
+- **App**: deploy `ghcr.io/saurabhkashyap259/leavo:0` (mirror it to Artifact Registry if your policy
   requires) with port 8080, 1 vCPU / 1 GiB.
 - **Keep one instance warm**: set **minimum instances to 1** and **CPU always allocated**.
   Leavo runs its reminder, comp-off expiry and year-end jobs in the background; scaled to zero,

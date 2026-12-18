@@ -183,7 +183,7 @@ test('quickstart walkthrough, steps 1–11', async ({ page, browser }) => {
   ).toBe(200)
 
   // ── 5. Request leave ──────────────────────────────────────────────────────────────────────
-  // A Thursday → Tuesday at least a week out with no pack holiday inside it.
+  // A Thursday → Tuesday at least a week out with no pack holiday inside it, inside one leave year.
   const holidays = new Set<string>()
   for (const y of [year, year + 1]) {
     for (const h of await (await ravi.request.get(`/api/v1/holidays?year=${y}`)).json()) {
@@ -192,8 +192,18 @@ test('quickstart walkthrough, steps 1–11', async ({ page, browser }) => {
   }
   let thu = plus(new Date(), 7)
   while (thu.getDay() !== 4) thu = plus(thu, 1)
-  while ([0, 1, 4, 5].some((d) => holidays.has(iso(plus(thu, d))))) thu = plus(thu, 7)
+  while (
+    [0, 1, 4, 5].some((d) => holidays.has(iso(plus(thu, d)))) ||
+    plus(thu, 5).getFullYear() !== thu.getFullYear()
+  ) {
+    thu = plus(thu, 7)
+  }
   const tue = plus(thu, 5)
+  // Late in December this is next year's leave year; balances are checked in that year.
+  const leaveYear = thu.getFullYear()
+  const clBefore = (
+    (await (await ravi.request.get(`/api/v1/me/balances?year=${leaveYear}`)).json()) as Card[]
+  ).find((c) => c.leave_type.code === 'CL')!
 
   const opened = Date.now()
   await ravi.goto('/leave/apply')
@@ -226,7 +236,9 @@ test('quickstart walkthrough, steps 1–11', async ({ page, browser }) => {
   )
   // SC-001: opened, filled in and submitted within 30 s.
   expect(Date.now() - opened).toBeLessThan(30_000)
-  const pending: Card[] = await (await ravi.request.get('/api/v1/me/balances')).json()
+  const pending: Card[] = await (
+    await ravi.request.get(`/api/v1/me/balances?year=${leaveYear}`)
+  ).json()
   expect(pending.find((c) => c.leave_type.code === 'CL')!.pending).toBe(3.5)
   const subject = 'Ravi Kumar requested 3.5 days of Casual Leave'
   expect(await subjectsTo(`lead@${domain}`, submittedAt, 2)).toContain(subject)
@@ -303,11 +315,13 @@ test('quickstart walkthrough, steps 1–11', async ({ page, browser }) => {
     data: {},
   })
   expect((await cancelled.json()).status).toBe('cancelled')
-  const afterCancel: Card[] = await (await ravi.request.get('/api/v1/me/balances')).json()
+  const afterCancel: Card[] = await (
+    await ravi.request.get(`/api/v1/me/balances?year=${leaveYear}`)
+  ).json()
   const clAfter = afterCancel.find((c) => c.leave_type.code === 'CL')!
-  expect(clAfter.available).toBe(cl.available)
+  expect(clAfter.available).toBe(clBefore.available)
   const raviBooks = await (
-    await page.request.get(`/api/v1/admin/users/${idOf('ravi')}/balances`)
+    await page.request.get(`/api/v1/admin/users/${idOf('ravi')}/balances?year=${leaveYear}`)
   ).json()
   expect(
     raviBooks.ledger.some(

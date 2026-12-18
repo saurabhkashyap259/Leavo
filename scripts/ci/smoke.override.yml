@@ -1,0 +1,8 @@
+# Test-only overlay for scripts/ci/lightsail_kit_smoke.sh. It gives each run its own network
+# and a subnet unlikely to clash with a real Leavo install (whose network is leavo-net).
+networks:
+  default:
+    name: leavo-net-smoke-${SMOKE_ID:?set SMOKE_ID}
+    ipam:
+      config: !override
+        - subnet: 172.31.250.0/24

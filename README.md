@@ -23,8 +23,8 @@ year-end carry forward and an import from Keka — in one Docker image with Post
 ## Quick start
 
 ```bash
-curl -LO https://github.com/leavo-hq/leavo/releases/latest/download/docker-compose.yml
-curl -LO https://github.com/leavo-hq/leavo/releases/latest/download/.env.example && mv .env.example .env
+curl -LO https://github.com/saurabhkashyap259/Leavo/releases/latest/download/docker-compose.yml
+curl -LO https://github.com/saurabhkashyap259/Leavo/releases/latest/download/.env.example && mv .env.example .env
 # fill in .env (database password, public URL, secret key, SMTP), then:
 docker compose up -d && docker compose logs leavo | grep "Setup token"
 ```
@@ -48,5 +48,8 @@ specification, plan, data model, API contract and task list.
 
 ## Status
 
-v1 is feature-complete and in final review. Licence: to be decided (AGPL-3.0 or MIT) before the
-first release. Security issues: see [SECURITY.md](SECURITY.md).
+v1 is feature-complete. Security issues: see [SECURITY.md](SECURITY.md).
+
+## Licence
+
+Leavo is released under the [MIT licence](LICENSE).

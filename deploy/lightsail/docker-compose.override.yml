@@ -1,0 +1,37 @@
+# Lightsail deploy kit: put this next to the release's docker-compose.yml in /opt/leavo.
+# Guide: docs/book/src/install/lightsail.md · contracts: specs/002-lightsail-deploy/contracts/
+#
+# - Caddy terminates HTTPS on 80/443; Leavo's 8080 and PostgreSQL are never published.
+# - Every service shares Compose's default network, renamed leavo-net with a fixed subnet,
+#   so LEAVO_TRUSTED_PROXIES=172.30.0.0/24 in .env always matches Caddy's address.
+# - Site values (LEAVO_HOST, ACME_EMAIL) come from .env; nothing here is site-specific.
+services:
+  leavo:
+    ports: !reset []
+
+  caddy:
+    image: caddy:2.11.9
+    restart: unless-stopped
+    depends_on:
+      - leavo
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      LEAVO_HOST: ${LEAVO_HOST:?set LEAVO_HOST in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+networks:
+  default:
+    name: leavo-net
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  caddy-data: {}
+  caddy-config: {}

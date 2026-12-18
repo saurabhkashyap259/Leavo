@@ -1,6 +1,7 @@
 # A Linux server (Docker Compose + Caddy)
 
-Any Linux VM with Docker works (Hetzner, Linode, Lightsail, an office server).
+Any Linux VM with Docker works (Hetzner, Linode, an office server). For AWS Lightsail there is a
+ready-made kit with backups and checks: see [AWS Lightsail](lightsail.md).
 
 1. Follow the [Quickstart](../quickstart.md) steps 1–3 in `/opt/leavo`.
 2. Point your domain's DNS at the server.

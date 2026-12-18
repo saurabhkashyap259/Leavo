@@ -15,11 +15,15 @@ docker run --rm -v leavo_uploads:/data -v "$PWD":/backup alpine \
 cp .env env-$(date +%F).backup
 ```
 
-Keep copies off the server and test a restore now and then.
+Keep copies off the server and test a restore now and then. On AWS Lightsail, the
+[deploy kit](../install/lightsail.md#5-backups) does this every night with `backup.sh`: the dump
+and the uploads archive go to S3 as `leavo-db-YYYY-MM-DD-vX.Y.Z.dump` and
+`leavo-uploads-YYYY-MM-DD-vX.Y.Z.tgz`, where `vX.Y.Z` is the Leavo version that was running.
 
 ## Restore
 
-Restore into the **same Leavo version** the backup came from, then upgrade if needed.
+Restore into the **same Leavo version** the backup came from (the `vX.Y.Z` in the file name,
+if it has one), then upgrade if needed: set `LEAVO_IMAGE` to that exact version first.
 
 ```bash
 docker compose down
@@ -34,3 +38,31 @@ docker compose up -d
 
 Without the original secret key the restore still works, but everyone must sign in again and
 unused sign-in codes and email links stop working.
+
+## Check that it's working again
+
+After a restore (or a restore drill), check all of these before you call it done:
+
+- the number of employees, leave requests and balance ledger entries matches the source:
+
+  ```bash
+  docker compose exec -T db psql -U leavo -d leavo -c "SELECT
+    (SELECT count(*) FROM users) AS users,
+    (SELECT count(*) FROM leave_requests) AS requests,
+    (SELECT count(*) FROM balance_ledger) AS ledger"
+  ```
+
+- three employees' balances match what they were
+- one uploaded attachment opens
+- an admin can sign in, with an emailed code or the [recovery login](recovery-login.md).
+
+## Restore drills
+
+Rehearse a restore before you go live and then every quarter, on a **temporary** server rather
+than the real one. Give it the same size as production, restore last night's copy onto it, run
+the checks above, note how long it took, and delete the server the same day (within 8 hours),
+since it runs up cost while it exists.
+
+On Lightsail you can also restore from an automatic snapshot: **Snapshots › Create new
+instance**, then run `./verify.sh --insecure --ip <its IP>` on it. Snapshots contain `.env` and
+the backup keys: never export, copy or share them.

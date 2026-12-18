@@ -4,9 +4,10 @@
 use async_trait::async_trait;
 use leavo_worker::jobs::update_check::ReleaseSource;
 
-/// The project's GitHub releases endpoint. Set to the final repository before the first
-/// public release (the product name is still being decided).
-pub const LATEST_RELEASE_URL: &str = "https://api.github.com/repos/leavo-hq/leavo/releases/latest";
+/// The upstream repository's GitHub releases endpoint. Builds from forks (such as a company's
+/// own build) check upstream too, so they may report a version before the fork has built it.
+pub const LATEST_RELEASE_URL: &str =
+    "https://api.github.com/repos/saurabhkashyap259/Leavo/releases/latest";
 
 pub struct GitHubReleases;
 
@@ -33,5 +34,20 @@ impl ReleaseSource for GitHubReleases {
             .as_str()
             .map(|t| t.trim_start_matches('v').to_string())
             .ok_or_else(|| "release without a tag_name".to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::LATEST_RELEASE_URL;
+
+    #[test]
+    fn latest_release_url_points_at_upstream() {
+        // FR-007: instances (including the company fork's builds) check the real upstream
+        // releases. Change together with UPSTREAM in the workflows if the main repository moves.
+        assert_eq!(
+            LATEST_RELEASE_URL,
+            "https://api.github.com/repos/saurabhkashyap259/Leavo/releases/latest"
+        );
     }
 }

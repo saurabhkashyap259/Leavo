@@ -200,3 +200,43 @@ pub async fn test_email(
     tx.commit().await?;
     Ok((StatusCode::ACCEPTED, Json(TestEmailQueued { to })))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::newer;
+
+    // FR-007 / US6 scenario 4: the Instance page offers an update only when upstream's latest
+    // release is strictly newer than the running version.
+    #[test]
+    fn newer_release_is_reported() {
+        assert!(newer("0.2.0", "0.1.9"));
+        assert!(newer("1.0.0", "0.9.9"));
+        assert!(newer("0.1.1", "0.1.0"));
+    }
+
+    #[test]
+    fn same_or_older_release_is_not_reported() {
+        assert!(!newer("0.1.0", "0.1.0"));
+        assert!(!newer("0.1.0", "0.2.0"));
+        assert!(!newer("0.9.0", "1.0.0"));
+    }
+
+    #[test]
+    fn numbers_compare_numerically_not_as_text() {
+        assert!(newer("0.10.0", "0.9.0"));
+        assert!(!newer("0.9.0", "0.10.0"));
+    }
+
+    #[test]
+    fn pre_release_and_build_suffixes_are_ignored() {
+        assert!(!newer("0.2.0-rc.1", "0.2.0"));
+        assert!(newer("0.3.0+build.5", "0.2.0"));
+    }
+
+    #[test]
+    fn unparseable_versions_are_never_newer() {
+        assert!(!newer("latest", "0.1.0"));
+        assert!(!newer("0.2.0", "dev"));
+        assert!(!newer("", "0.1.0"));
+    }
+}

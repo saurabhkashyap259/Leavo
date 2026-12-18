@@ -32,3 +32,14 @@ Thumbs.db
 
 # Internal requirement documents (kept out of the public repo)
 docs/requirements/
+
+# Lightsail deploy kit: server secrets (only the *.example files are tracked)
+backup.env
+!backup.env.example
+*.pem
+
+# Keka exports and converted import files hold personal data; never commit them
+/import/
+keka-*.csv
+keka-*.json
+!scripts/**/keka-*.json

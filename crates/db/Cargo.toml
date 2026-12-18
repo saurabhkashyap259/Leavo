@@ -3,6 +3,7 @@ name = "leavo-db"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 
 [lints]
 workspace = true
@@ -18,7 +19,7 @@ chrono = "0.4.45"
 leavo-core = { version = "0.1.0", path = "../core" }
 leavo-importers = { path = "../importers" }
 rust_decimal = "1.43.0"
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 sqlx = { version = "0.8.6", features = ["postgres", "runtime-tokio", "tls-rustls", "uuid", "chrono", "json", "migrate", "ipnetwork", "rust_decimal", "macros"] }
 thiserror = "2.0.21"
 tokio = { version = "1.53.3", features = ["full"] }

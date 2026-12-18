@@ -19,11 +19,23 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all -- --check
       - run: python3 scripts/validate_holiday_packs.py
-      - run: python3 -m pip install --quiet pytest && python3 -m pytest -q scripts/tests
+      - run: python3 -m pip install --quiet -r scripts/tests/requirements.txt && python3 -m pytest -q scripts/tests
       - run: cargo clippy --workspace --all-targets -- -D warnings
       # Integration tests start PostgreSQL through testcontainers (Docker is available on ubuntu-latest).
       # openapi_test fails if contracts/openapi.yaml is stale.
       - run: cargo test --workspace
+
+  # Lints the CI and deploy tooling itself: workflow files and shell scripts.
+  lint-tooling:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: actionlint
+        uses: docker://rhysd/actionlint:1.7.12
+      - name: shellcheck
+        run: |
+          shopt -s nullglob
+          shellcheck scripts/ci/*.sh deploy/lightsail/*.sh
 
   openapi-compat:
     runs-on: ubuntu-latest
@@ -138,6 +150,29 @@ jobs:
       - run: scripts/ci/install_smoke.sh
         env:
           IMAGE: leavo:ci
+
+  # Feature 002: the Lightsail deploy kit (deploy/lightsail) validated and run end to end.
+  deploy-kit:
+    needs: image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: No access log in the Caddyfile (FR-012a)
+        run: "! grep -En '^[[:space:]]*log\\b' deploy/lightsail/Caddyfile"
+      - name: Validate the Caddyfile
+        run: |
+          image=$(awk '/image: caddy:/ {print $2}' deploy/lightsail/docker-compose.override.yml)
+          docker run --rm -e LEAVO_HOST=example.test -e ACME_EMAIL=ops@example.test \
+            -v "$PWD/deploy/lightsail/Caddyfile:/etc/caddy/Caddyfile:ro" "$image" \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: leavo-ci-image
+          path: /tmp
+      - run: docker load -i /tmp/leavo-ci.tar
+      - run: scripts/ci/lightsail_kit_smoke.sh
+        env:
+          LEAVO_IMAGE: leavo:ci
 
   upgrade-test:
     needs: image
