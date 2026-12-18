@@ -10,3 +10,6 @@ web/playwright-report
 !.env.example
 data
 docs/book/book
+backup.env
+*.pem
+import

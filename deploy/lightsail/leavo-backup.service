@@ -1,0 +1,11 @@
+# Nightly off-server copy of Leavo (contracts/server-env.md). Started by leavo-backup.timer.
+[Unit]
+Description=Leavo backup to S3
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/leavo
+ExecStart=/opt/leavo/backup.sh
+Nice=10

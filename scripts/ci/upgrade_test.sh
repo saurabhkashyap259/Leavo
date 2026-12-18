@@ -10,7 +10,8 @@
 set -euo pipefail
 
 NEW_IMAGE="${NEW_IMAGE:-leavo:ci}"
-REGISTRY_IMAGE="${REGISTRY_IMAGE:-ghcr.io/leavo-hq/leavo}"
+# Images live under the repository that published the release, lowercased for GHCR.
+REGISTRY_IMAGE="${REGISTRY_IMAGE:-ghcr.io/$(tr '[:upper:]' '[:lower:]' <<<"${GITHUB_REPOSITORY:-saurabhkashyap259/Leavo}")}"
 if [[ -z "${PREV_IMAGE:-}" ]]; then
   if tag=$(gh release view --json tagName --jq .tagName 2>/dev/null); then
     PREV_IMAGE="$REGISTRY_IMAGE:${tag#v}"
@@ -48,7 +49,7 @@ start() {
   docker logs "$APP"; echo "upgrade-test: $1 did not become ready"; exit 1
 }
 
-psql() { docker exec -i "$DB" psql -v ON_ERROR_STOP=1 -qtAX -U leavo -d leavo "$@"; }
+psql() { docker exec -i "$DB" psql -v ON_ERROR_STOP=1 -qtAX -U leavo -d leavo; }
 
 echo "upgrade-test: starting previous release $PREV_IMAGE"
 start "$PREV_IMAGE"

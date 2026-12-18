@@ -1,0 +1,54 @@
+"""FR-002 / research R1: release-please can cut a release for this workspace.
+
+The cargo-workspace plugin rejected crates that inherit `version.workspace = true`
+("invalid [package.version]"), so the first release never happened. The release type is now
+`simple`, with the versions in Cargo.toml and web/package.json bumped through extra-files.
+"""
+
+import json
+import re
+
+MARKER = "# x-release-please-version"
+
+
+def load_config(repo_root):
+    return json.loads((repo_root / "release-please-config.json").read_text())
+
+
+def test_no_cargo_workspace_plugin(repo_root):
+    plugins = load_config(repo_root).get("plugins", [])
+    names = [p if isinstance(p, str) else p.get("type") for p in plugins]
+    assert "cargo-workspace" not in names
+
+
+def test_release_type_is_simple(repo_root):
+    package = load_config(repo_root)["packages"]["."]
+    assert package["release-type"] == "simple"
+    assert package.get("include-component-in-tag") is False
+    assert package.get("changelog-path") == "CHANGELOG.md"
+
+
+def test_extra_files_bump_cargo_and_web_versions(repo_root):
+    extra = load_config(repo_root)["packages"]["."].get("extra-files", [])
+    assert {"type": "generic", "path": "Cargo.toml"} in extra
+    assert {"type": "json", "path": "web/package.json", "jsonpath": "$.version"} in extra
+
+
+def test_workspace_version_line_has_the_marker(repo_root):
+    lines = (repo_root / "Cargo.toml").read_text().splitlines()
+    version_lines = [l for l in lines if re.match(r'^version\s*=\s*"', l)]
+    assert len(version_lines) == 1, "expected exactly one top-level version line (the workspace one)"
+    assert version_lines[0].rstrip().endswith(MARKER)
+
+
+def test_manifest_starts_at_0_1_0(repo_root):
+    manifest = json.loads((repo_root / ".release-please-manifest.json").read_text())
+    assert manifest == {".": "0.1.0"}
+
+
+def test_versions_agree(repo_root):
+    manifest = json.loads((repo_root / ".release-please-manifest.json").read_text())["."]
+    cargo = re.search(r'^version\s*=\s*"([^"]+)"', (repo_root / "Cargo.toml").read_text(), re.M)
+    web = json.loads((repo_root / "web" / "package.json").read_text())["version"]
+    assert cargo and cargo.group(1) == manifest
+    assert web == manifest

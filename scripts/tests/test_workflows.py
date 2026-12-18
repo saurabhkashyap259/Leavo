@@ -1,0 +1,114 @@
+"""FR-003 to FR-005 / research R2-R4 / contracts/release-pipeline.md.
+
+The company fork (aktivolabs/Leavo) runs only CI and the tag-triggered image build. Every other
+job in every workflow must be limited to the upstream repository, including jobs added later.
+To make the fork the main repository (research R19), change UPSTREAM here and in the workflows.
+"""
+
+import re
+
+import pytest
+
+from conftest import load_yaml
+
+UPSTREAM = "saurabhkashyap259/Leavo"
+GUARD = f"github.repository == '{UPSTREAM}'"
+# (workflow file, job id) pairs that may run in the fork; "*" means every job in the file.
+ALLOW = {("ci.yml", "*"), ("release.yml", "image")}
+
+
+def workflows(repo_root):
+    files = sorted((repo_root / ".github" / "workflows").glob("*.yml"))
+    assert files, "no workflows found"
+    return files
+
+
+def triggers(doc):
+    # PyYAML reads the bare key `on` as the boolean True.
+    return doc.get("on", doc.get(True))
+
+
+def allowed(file_name, job_id):
+    return (file_name, "*") in ALLOW or (file_name, job_id) in ALLOW
+
+
+def test_every_other_job_is_limited_to_upstream(repo_root):
+    missing = []
+    for path in workflows(repo_root):
+        for job_id, job in load_yaml(path)["jobs"].items():
+            if allowed(path.name, job_id):
+                continue
+            if GUARD not in str(job.get("if", "")):
+                missing.append(f"{path.name} › {job_id}")
+    assert not missing, f"jobs without the upstream guard: {missing}"
+
+
+def release(repo_root):
+    return load_yaml(repo_root / ".github" / "workflows" / "release.yml")
+
+
+def test_release_runs_on_main_and_on_version_tags(repo_root):
+    push = triggers(release(repo_root))["push"]
+    assert "main" in push.get("branches", [])
+    assert "v*" in push.get("tags", [])
+
+
+def test_image_runs_for_a_new_release_or_a_tag_push(repo_root):
+    cond = re.sub(r"\s+", " ", str(release(repo_root)["jobs"]["image"]["if"]))
+    assert "always()" in cond, "a skipped release-please job must not block the image job"
+    assert re.search(r"needs\.release-please\.outputs\.\w+ == 'true'", cond)
+    assert "startsWith(github.ref, 'refs/tags/v')" in cond
+
+
+def image_steps(repo_root):
+    return release(repo_root)["jobs"]["image"]["steps"]
+
+
+def step_text(step):
+    return str(step.get("run", "")) + str(step.get("with", "")) + str(step.get("uses", ""))
+
+
+def test_image_name_is_lowercased_before_use(repo_root):
+    job = release(repo_root)["jobs"]["image"]
+    assert "github.repository" not in str(job.get("env", {}).get("IMAGE", "")), (
+        "IMAGE must not be taken from github.repository unchanged (Leavo has a capital L)"
+    )
+    steps = image_steps(repo_root)
+    setters = [
+        i for i, s in enumerate(steps)
+        if "${GITHUB_REPOSITORY,,}" in str(s.get("run", "")) and "GITHUB_ENV" in str(s.get("run", ""))
+    ]
+    assert setters, "a step must export IMAGE=ghcr.io/${GITHUB_REPOSITORY,,} to GITHUB_ENV"
+    users = [
+        i for i, s in enumerate(steps)
+        if "IMAGE" in step_text(s) and i not in setters
+    ]
+    assert users and min(users) > setters[0], "IMAGE must be set before any step uses it"
+
+
+def test_critical_findings_fail_the_build(repo_root):
+    gates = [
+        s for s in image_steps(repo_root)
+        if "trivy-action" in str(s.get("uses", ""))
+        and str(s.get("with", {}).get("severity")) == "CRITICAL"
+    ]
+    assert gates, "a Trivy step must scan for CRITICAL findings only"
+    gate = gates[0]["with"]
+    assert str(gate.get("ignore-unfixed")).lower() == "true"
+    assert str(gate.get("exit-code")) == "1"
+
+
+def test_operator_files_are_attached_only_upstream(repo_root):
+    attach = [s for s in image_steps(repo_root) if "gh release upload" in str(s.get("run", ""))]
+    assert attach, "the release must get docker-compose.yml and .env.example"
+    assert GUARD in str(attach[0].get("if", ""))
+
+
+def test_tag_builds_take_the_version_from_the_tag(repo_root):
+    text = str(image_steps(repo_root))
+    assert "github.ref_name" in text or "GITHUB_REF_NAME" in text
+
+
+@pytest.mark.parametrize("name", ["demo-reset.yml", "docs.yml"])
+def test_upstream_only_workflows_exist(repo_root, name):
+    assert (repo_root / ".github" / "workflows" / name).is_file()

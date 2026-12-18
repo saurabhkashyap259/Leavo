@@ -8,7 +8,7 @@
 services:
   leavo:
     # Pinned to the major version: `docker compose pull` brings minor and patch releases.
-    image: ${LEAVO_IMAGE:-ghcr.io/leavo-hq/leavo:1}
+    image: ${LEAVO_IMAGE:-ghcr.io/saurabhkashyap259/leavo:0}
     restart: unless-stopped
     depends_on:
       db:

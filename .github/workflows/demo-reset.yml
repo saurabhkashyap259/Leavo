@@ -12,7 +12,8 @@ permissions:
 jobs:
   reset:
     runs-on: ubuntu-latest
-    if: ${{ vars.DEMO_ENABLED == 'true' }}
+    # Upstream only (FR-005): the public demo belongs to the upstream repository.
+    if: github.repository == 'saurabhkashyap259/Leavo' && vars.DEMO_ENABLED == 'true'
     steps:
       - name: Pull the latest image and reseed
         uses: appleboy/ssh-action@v1

@@ -18,6 +18,8 @@ concurrency:
 
 jobs:
   build:
+    # Upstream only (FR-005): forks don't publish the documentation site.
+    if: github.repository == 'saurabhkashyap259/Leavo'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,6 +33,7 @@ jobs:
 
   deploy:
     needs: build
+    if: github.repository == 'saurabhkashyap259/Leavo'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

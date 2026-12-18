@@ -1,0 +1,3 @@
+# Tooling tests (scripts/tests). Kept current by Renovate's pip_requirements manager.
+pytest
+pyyaml

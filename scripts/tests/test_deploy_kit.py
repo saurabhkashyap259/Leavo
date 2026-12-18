@@ -1,0 +1,147 @@
+"""US2 / contracts/network-surface.md / research R9, R16: the generic Lightsail deploy kit.
+
+The override must keep Leavo and the database private, put every service on one network whose
+subnet equals LEAVO_TRUSTED_PROXIES (constitution III), and carry no company names (FR-026).
+"""
+
+import re
+
+import pytest
+import yaml
+
+SUBNET = "172.30.0.0/24"
+
+
+class ComposeLoader(yaml.SafeLoader):
+    """Understands Compose's merge tags (!reset, !override)."""
+
+
+def _tagged(loader, node):
+    if isinstance(node, yaml.SequenceNode):
+        return loader.construct_sequence(node)
+    if isinstance(node, yaml.MappingNode):
+        return loader.construct_mapping(node)
+    return loader.construct_scalar(node)
+
+
+ComposeLoader.add_constructor("!reset", _tagged)
+ComposeLoader.add_constructor("!override", _tagged)
+
+
+@pytest.fixture
+def kit(repo_root):
+    return repo_root / "deploy" / "lightsail"
+
+
+@pytest.fixture
+def override(kit):
+    return yaml.load((kit / "docker-compose.override.yml").read_text(), Loader=ComposeLoader)
+
+
+@pytest.fixture
+def caddyfile(kit):
+    return (kit / "Caddyfile").read_text()
+
+
+def test_leavo_publishes_no_ports(kit, override):
+    assert re.search(r"^  leavo:\n    ports: !reset \[\]", (kit / "docker-compose.override.yml").read_text(), re.M)
+    assert override["services"]["leavo"]["ports"] == []
+
+
+def test_db_publishes_no_ports(override):
+    assert "ports" not in override["services"].get("db", {})
+
+
+def test_only_caddy_publishes_80_and_443(override):
+    published = {name: svc.get("ports") for name, svc in override["services"].items() if svc.get("ports")}
+    assert published == {"caddy": ["80:80", "443:443"]}
+
+
+def test_caddy_is_pinned_to_an_exact_version(override):
+    image = override["services"]["caddy"]["image"]
+    assert re.fullmatch(r"caddy:\d+\.\d+\.\d+", image), f"pin Caddy exactly, not {image!r}"
+
+
+def test_one_shared_network_with_the_trusted_subnet(override):
+    networks = override["networks"]
+    assert list(networks) == ["default"], "pin Compose's default network; add no other network"
+    assert networks["default"]["name"] == "leavo-net"
+    assert networks["default"]["ipam"]["config"] == [{"subnet": SUBNET}]
+    for name, svc in override["services"].items():
+        assert "networks" not in svc, f"{name} must stay on the default network"
+
+
+def test_readme_trusted_proxies_matches_the_subnet(kit):
+    readme = (kit / "README.md").read_text()
+    assert f"LEAVO_TRUSTED_PROXIES={SUBNET}" in readme
+
+
+def test_caddy_reads_host_and_email_from_env(override):
+    env = override["services"]["caddy"]["environment"]
+    assert "LEAVO_HOST" in env and "ACME_EMAIL" in env
+
+
+def test_caddyfile_has_no_access_log(caddyfile):
+    assert not re.search(r"^\s*log\b", caddyfile, re.M), "FR-012a: no access log"
+
+
+def test_caddyfile_routes(caddyfile):
+    assert "{$LEAVO_HOST} {" in caddyfile
+    assert "reverse_proxy leavo:8080" in caddyfile
+    assert re.search(r"respond /metrics\*? 404", caddyfile)
+    assert "http://{$LEAVO_HOST}, http:// {" in caddyfile
+    http_block = caddyfile.split("http://{$LEAVO_HOST}, http:// {", 1)[1]
+    assert re.search(r"handle /readyz \{\s*reverse_proxy leavo:8080", http_block)
+    assert "redir https://{$LEAVO_HOST}{uri} 308" in http_block
+    assert "email {$ACME_EMAIL}" in caddyfile
+
+
+def test_kit_has_no_company_names(kit):
+    files = [p for p in kit.rglob("*") if p.is_file() and p.name != ".gitkeep"]
+    assert len(files) >= 8, "kit files missing"
+    for path in files:
+        if path.is_file():
+            text = path.read_text().lower()
+            assert "aktivo" not in text, f"{path.name} names the company (FR-026)"
+
+
+# --- Operator docs keep their safety steps (T071, T084, T086) --------------------------------
+
+def doc(repo_root, name):
+    return (repo_root / "docs" / "book" / "src" / "operate" / name).read_text()
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "backup.sh --label pre-upgrade",  # copy first (FR-019, R18)
+        "cosign verify",                  # signature before deploying (FR-004a)
+        "git ls-remote",                  # fork tag = upstream tag commit (FR-006a)
+        "fix forward",                    # rollback only before the finish is announced (FR-030a)
+        "outside working hours",          # maintenance window (FR-030), generic wording
+        "15 minutes",                     # maximum planned interruption (FR-030)
+        "verify.sh",                      # checks after every upgrade
+    ],
+)
+def test_upgrade_doc_keeps_its_safety_steps(repo_root, phrase):
+    assert phrase in doc(repo_root, "upgrade.md")
+
+
+def test_upgrade_doc_is_generic(repo_root):
+    text = doc(repo_root, "upgrade.md").lower()
+    for word in ("aktivo", "sgt", "singapore"):
+        assert word not in text
+
+
+def test_secret_rotation_covers_every_credential(repo_root):
+    text = doc(repo_root, "secret-rotation.md")
+    for phrase in ("every 12 months", "SMTP", "backup", "DB_PASSWORD", "signs **everyone** out"):
+        assert phrase in text
+
+
+def test_fork_promotion_is_documented(repo_root):
+    text = doc(repo_root, "fork.md")
+    for phrase in ("UPSTREAM", "test_workflows.py", "LATEST_RELEASE_URL"):
+        assert phrase in text
+    summary = (repo_root / "docs" / "book" / "src" / "SUMMARY.md").read_text()
+    assert "operate/fork.md" in summary

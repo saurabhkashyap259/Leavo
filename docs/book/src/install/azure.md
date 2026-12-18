@@ -1,7 +1,7 @@
 # Azure (Container Apps + PostgreSQL)
 
 - **Database**: Azure Database for PostgreSQL – Flexible Server, 15+, with backups on.
-- **App**: an Azure Container App running `ghcr.io/leavo-hq/leavo:1`, ingress on port 8080,
+- **App**: an Azure Container App running `ghcr.io/saurabhkashyap259/leavo:0`, ingress on port 8080,
   **minimum replicas 1** so background jobs keep running. Liveness probe `/healthz`, readiness
   probe `/readyz`.
 - **Files**: Azure Blob Storage has no S3 API; use local storage on an Azure Files volume

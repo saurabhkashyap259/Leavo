@@ -1,11 +1,16 @@
 # T216 — releases: release-please opens/updates the release PR from conventional commits; when
 # it is merged, build the multi-arch image, push it to GHCR as X.Y.Z, X.Y and X, sign it with
 # cosign (keyless), scan it with Trivy, and attach docker-compose.yml and .env.example.
+#
+# Feature 002 (contracts/release-pipeline.md): releases are cut only in the upstream repository.
+# A fork (such as aktivolabs/Leavo) builds its own signed image when a v* tag is pushed to it.
+# To make a fork the main repository, change UPSTREAM below and in scripts/tests/test_workflows.py.
 name: release
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
 
 permissions:
   contents: write
@@ -16,6 +21,8 @@ permissions:
 
 jobs:
   release-please:
+    # UPSTREAM: saurabhkashyap259/Leavo
+    if: github.repository == 'saurabhkashyap259/Leavo' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       created: ${{ steps.rp.outputs.release_created }}
@@ -30,12 +37,26 @@ jobs:
 
   image:
     needs: release-please
-    if: needs.release-please.outputs.created == 'true'
+    # Runs after a merged release PR upstream, or when a v* tag is pushed (upstream or a fork).
+    # always() keeps it from being skipped when release-please is skipped (tag pushes, forks).
+    if: >-
+      always() &&
+      (needs.release-please.outputs.created == 'true' ||
+       startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
-    env:
-      IMAGE: ghcr.io/${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
+      - name: Name the image and the version
+        # GHCR names must be lowercase; the repository is "Leavo".
+        env:
+          RP_VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=${RP_VERSION}" >> "$GITHUB_ENV"
+          fi
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -48,9 +69,9 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           tags: |
-            type=semver,pattern={{version}},value=${{ needs.release-please.outputs.version }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ needs.release-please.outputs.version }}
-            type=semver,pattern={{major}},value=${{ needs.release-please.outputs.version }}
+            type=semver,pattern={{version}},value=${{ env.VERSION }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.VERSION }}
+            type=semver,pattern={{major}},value=${{ env.VERSION }}
       - id: build
         uses: docker/build-push-action@v6
         with:
@@ -65,8 +86,10 @@ jobs:
           sbom: true
       - uses: sigstore/cosign-installer@v3
       - name: Sign the image (keyless, GitHub OIDC)
-        run: cosign sign --yes "${IMAGE}@${{ steps.build.outputs.digest }}"
-      - name: Scan the image
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+      - name: Scan the image (report CRITICAL and HIGH)
         uses: aquasecurity/trivy-action@0.28.0
         with:
           image-ref: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
@@ -77,10 +100,21 @@ jobs:
       - uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: trivy.sarif
+      - name: Block on unfixed CRITICAL findings (FR-004)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
       - name: Attach the operator files to the release
+        # Only upstream publishes GitHub releases; forks only build images.
+        if: github.repository == 'saurabhkashyap259/Leavo' && needs.release-please.outputs.created == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag }}
         run: |
           cp docker-compose.yml /tmp/docker-compose.yml
-          sed -i "s#ghcr.io/leavo-hq/leavo:1#${IMAGE}:$(echo '${{ needs.release-please.outputs.version }}' | cut -d. -f1)#" /tmp/docker-compose.yml
-          gh release upload "${{ needs.release-please.outputs.tag }}" /tmp/docker-compose.yml .env.example --clobber
+          sed -i "s#ghcr.io/saurabhkashyap259/leavo:[0-9][0-9]*#${IMAGE}:${VERSION%%.*}#" /tmp/docker-compose.yml
+          gh release upload "$TAG" /tmp/docker-compose.yml .env.example --clobber

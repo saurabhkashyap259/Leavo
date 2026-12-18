@@ -22,5 +22,15 @@
       "dependencyDashboardApproval": false,
       "labels": ["dependencies", "major"]
     }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Images pinned in deploy kit scripts with a '# renovate:' comment (aws-cli in backup.sh)",
+      "managerFilePatterns": ["/^deploy/lightsail/.+\\.sh$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n[^\\n]*:(?<currentValue>\\d[^}\"\\s]*)"
+      ]
+    }
   ]
 }
