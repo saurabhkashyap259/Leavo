@@ -4,11 +4,17 @@ import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { latestCode, seedOrg, sql, subjectsTo } from './support/env'
 
-/** The first Thursday at least a week from today (local date, YYYY-MM-DD). */
+/**
+ * The first Thursday at least a week from today whose Thursday → Tuesday range stays inside one
+ * leave year (calendar year here). A range across 31 December splits between two years' balances.
+ */
 function nextThursday(): Date {
   const d = new Date()
   d.setDate(d.getDate() + 7)
   while (d.getDay() !== 4) d.setDate(d.getDate() + 1)
+  const tue = new Date(d)
+  tue.setDate(tue.getDate() + 5)
+  if (tue.getFullYear() !== d.getFullYear()) d.setDate(d.getDate() + 7)
   return d
 }
 const iso = (d: Date) =>
@@ -82,6 +88,9 @@ test('request leave with notify, attachment rule and overlap check', async ({ pa
   // Thursday → following Tuesday, last day a half day: 3.5 days, weekend not counted.
   const thu = nextThursday()
   const tue = plus(thu, 5)
+  // Late in December the range falls in next year's balance, not this year's.
+  const leaveYear = thu.getFullYear()
+  const clAfterSubmit = leaveYear === year ? '8.5' : '12'
   await page.getByLabel('Leave type').selectOption({ label: 'Casual Leave (12 available)' })
   await page.getByLabel('From', { exact: true }).fill(iso(thu))
   await page.getByLabel('To', { exact: true }).fill(iso(tue))
@@ -114,10 +123,12 @@ test('request leave with notify, attachment rule and overlap check', async ({ pa
     'Request submitted. Your approvers have been emailed.',
   )
 
-  const balances = await (await page.request.get('/api/v1/me/balances')).json()
+  const balances = await (await page.request.get(`/api/v1/me/balances?year=${leaveYear}`)).json()
   const clCard = balances.find((b: { leave_type: { code: string } }) => b.leave_type.code === 'CL')
   expect(clCard.pending).toBe(3.5)
-  await expect(page.getByRole('option', { name: 'Casual Leave (8.5 available)' })).toBeAttached()
+  await expect(
+    page.getByRole('option', { name: `Casual Leave (${clAfterSubmit} available)` }),
+  ).toBeAttached()
 
   // Emails: action to the group's approver and the admin, FYI to the notified members.
   expect(await subjectsTo(`lead@${domain}`, submittedAt, 2)).toEqual(
@@ -134,7 +145,9 @@ test('request leave with notify, attachment rule and overlap check', async ({ pa
   expect(fyi.join(' ')).not.toContain('Casual')
 
   // Overlapping request: Friday → Monday is refused before submitting.
-  await page.getByLabel('Leave type').selectOption({ label: 'Casual Leave (8.5 available)' })
+  await page
+    .getByLabel('Leave type')
+    .selectOption({ label: `Casual Leave (${clAfterSubmit} available)` })
   await page.getByLabel('From', { exact: true }).fill(iso(plus(thu, 1)))
   await page.getByLabel('To', { exact: true }).fill(iso(plus(thu, 4)))
   await expect(page.getByText('You already have leave on some of these dates.')).toBeVisible()
