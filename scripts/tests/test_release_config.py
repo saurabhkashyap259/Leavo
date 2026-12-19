@@ -52,3 +52,19 @@ def test_versions_agree(repo_root):
     web = json.loads((repo_root / "web" / "package.json").read_text())["version"]
     assert cargo and cargo.group(1) == manifest
     assert web == manifest
+
+
+def test_release_as_only_pins_the_first_release(repo_root):
+    """`release-as` exists only to cut the first release as the manifest's version (no tag yet).
+
+    The manifest names the last released version, so without the pin release-please would bump
+    past 0.1.0. After v0.1.0 is tagged the pin must be removed, or every release would be 0.1.0.
+    """
+    package = json.loads((repo_root / "release-please-config.json").read_text())["packages"]["."]
+    manifest = json.loads((repo_root / ".release-please-manifest.json").read_text())["."]
+    if "release-as" in package:
+        assert package["release-as"] == manifest == "0.1.0"
+    else:
+        assert manifest != "0.1.0" or (repo_root / "CHANGELOG.md").exists(), (
+            "first release not cut yet: pin it with release-as"
+        )
