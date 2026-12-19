@@ -3,23 +3,35 @@
 # database, loads sample data, then starts the new image on the same database and checks that
 # /admin/users/{id}/balances is unchanged and the Instance page shows the new version.
 #
-#   PREV_IMAGE  previous release (default: latest GitHub release of this repository via `gh`)
+#   PREV_IMAGE  previous release (default: the newest GitHub release of this repository whose
+#               image was published; a release whose image build failed, like v0.1.0, is passed over)
 #   NEW_IMAGE   image under test (default: leavo:ci)
+#   UPGRADE_TEST_PICK_ONLY=1  print the chosen previous release and stop (used by the tests)
 #
-# Without a previous release (before the first one) the test is skipped.
+# Without a previous release that has an image, the test is skipped.
 set -euo pipefail
 
 NEW_IMAGE="${NEW_IMAGE:-leavo:ci}"
 # Images live under the repository that published the release, lowercased for GHCR.
 REGISTRY_IMAGE="${REGISTRY_IMAGE:-ghcr.io/$(tr '[:upper:]' '[:lower:]' <<<"${GITHUB_REPOSITORY:-saurabhkashyap259/Leavo}")}"
 if [[ -z "${PREV_IMAGE:-}" ]]; then
-  if tag=$(gh release view --json tagName --jq .tagName 2>/dev/null); then
-    PREV_IMAGE="$REGISTRY_IMAGE:${tag#v}"
-  else
+  # Releases come newest first.
+  tags=$(gh release list --exclude-drafts --exclude-pre-releases --limit 20 \
+    --json tagName --jq '.[].tagName' 2>/dev/null || true)
+  for tag in $tags; do
+    if docker manifest inspect "$REGISTRY_IMAGE:${tag#v}" >/dev/null 2>&1; then
+      PREV_IMAGE="$REGISTRY_IMAGE:${tag#v}"
+      break
+    fi
+    echo "upgrade-test: $tag has no published image; trying the release before it"
+  done
+  if [[ -z "${PREV_IMAGE:-}" ]]; then
     echo "upgrade-test: no previous release yet; skipping"
     exit 0
   fi
 fi
+echo "upgrade-test: previous release $PREV_IMAGE"
+[[ "${UPGRADE_TEST_PICK_ONLY:-}" == 1 ]] && exit 0
 
 NET="leavo-upgrade-$$"
 DB="leavo-upgrade-db-$$"
