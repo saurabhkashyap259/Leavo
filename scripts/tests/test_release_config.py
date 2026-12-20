@@ -41,9 +41,13 @@ def test_workspace_version_line_has_the_marker(repo_root):
     assert version_lines[0].rstrip().endswith(MARKER)
 
 
-def test_manifest_starts_at_0_1_0(repo_root):
+def test_manifest_is_a_release_version_from_0_1_0_on(repo_root):
+    """The manifest holds the last released version: 0.1.0 or later, bumped by each release PR."""
     manifest = json.loads((repo_root / ".release-please-manifest.json").read_text())
-    assert manifest == {".": "0.1.0"}
+    assert list(manifest) == ["."]
+    version = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", manifest["."])
+    assert version, f"{manifest['.']!r} is not X.Y.Z"
+    assert tuple(map(int, version.groups())) >= (0, 1, 0)
 
 
 def test_versions_agree(repo_root):
