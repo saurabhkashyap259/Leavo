@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.2](https://github.com/saurabhkashyap259/Leavo/compare/v0.1.1...v0.1.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **release:** attach the env file as env.example ([110c5f5](https://github.com/saurabhkashyap259/Leavo/commit/110c5f5c9b9325363097f27bd33930225d737171))
+* **release:** attach the env file as env.example ([d37efa1](https://github.com/saurabhkashyap259/Leavo/commit/d37efa17839576f8c6670aeb47e43f4170e6e9dc))
+
 ## [0.1.1](https://github.com/saurabhkashyap259/Leavo/compare/v0.1.0...v0.1.1) (2026-12-20)
 
 
