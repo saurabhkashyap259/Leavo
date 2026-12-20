@@ -112,6 +112,8 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
 
   If anything fails, fix it upstream and re-run before going on.
 
+  **Outcome (2026-12-19):** `v0.1.0` was tagged, but its image job failed before building: `aquasecurity/trivy-action@0.28.0` no longer resolves (the action's tags are now `v`-prefixed). No image or files were published, and the tag's workflow can't be fixed, so the fix (trivy-action pinned by commit SHA) ships as **v0.1.1**. Run this gate, and T022–T025, against `v0.1.1`.
+
   Then remove `"release-as": "0.1.0"` from `release-please-config.json` in a small upstream PR. The manifest already says 0.1.0, so the pin was only needed for this first release; left in, every later release would be 0.1.0 again.
 - [ ] T022 [US1] (FR-006, FR-006a) The org owner forks `saurabhkashyap259/Leavo` into `aktivolabs`, copying `main` only (quickstart A.3). In the fork:
   - enable Actions and set workflow permissions to read and write

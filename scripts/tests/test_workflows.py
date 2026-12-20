@@ -112,3 +112,17 @@ def test_tag_builds_take_the_version_from_the_tag(repo_root):
 @pytest.mark.parametrize("name", ["demo-reset.yml", "docs.yml"])
 def test_upstream_only_workflows_exist(repo_root, name):
     assert (repo_root / ".github" / "workflows" / name).is_file()
+
+
+def test_trivy_action_is_pinned_to_a_commit(repo_root):
+    """trivy-action is pinned by commit SHA, never by tag.
+
+    Its tags have been re-pointed before (a 2026 supply-chain incident) and later removed, which
+    broke the v0.1.0 image build. A SHA can't move; Renovate updates it with the `# vX.Y.Z` comment.
+    """
+    text = (repo_root / ".github" / "workflows" / "release.yml").read_text()
+    uses = re.findall(r"uses:\s*aquasecurity/trivy-action@(\S+)(.*)", text)
+    assert len(uses) == 2
+    for ref, comment in uses:
+        assert re.fullmatch(r"[0-9a-f]{40}", ref), f"trivy-action@{ref} is not a commit SHA"
+        assert re.search(r"#\s*v\d+\.\d+\.\d+", comment), "add the version as a `# vX.Y.Z` comment"
