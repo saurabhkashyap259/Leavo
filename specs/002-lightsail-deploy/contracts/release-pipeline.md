@@ -14,7 +14,7 @@ UPSTREAM = saurabhkashyap259/Leavo        # compared with ${{ github.repository 
 | Event | Repository | Jobs that run | Result |
 |-------|------------|---------------|--------|
 | push to `main` | upstream | `release-please` | Opens or updates the release PR, or (when the release PR is merged) creates tag `vX.Y.Z` and the GitHub release |
-| `release-please` reports `release_created == 'true'` | upstream | `image` (version = release-please `version`) | `ghcr.io/saurabhkashyap259/leavo:{X.Y.Z, X.Y, X}`; compose and `.env.example` attached to the release |
+| `release-please` reports `release_created == 'true'` | upstream | `image` (version = release-please `version`) | `ghcr.io/saurabhkashyap259/leavo:{X.Y.Z, X.Y, X}`; compose and `env.example` attached to the release |
 | push of tag `v*` | fork (or upstream, by hand) | `image` (version = `${GITHUB_REF_NAME#v}`) | `ghcr.io/<lowercase owner>/leavo:{X.Y.Z, X.Y, X}`. No release assets are attached when there's no GitHub release in that repository. |
 | push to `main` | fork | nothing in `release.yml` | the fork never cuts releases |
 
@@ -27,7 +27,7 @@ Steps, in order:
 2. Build for `linux/amd64,linux/arm64` with provenance and SBOM. Push the tags `VERSION`, `MAJOR.MINOR` and `MAJOR`.
 3. `cosign sign --yes "$IMAGE@$DIGEST"`.
 4. Trivy scan of `"$IMAGE@$DIGEST"`, severities CRITICAL and HIGH, ignore-unfixed, uploaded as SARIF.
-5. Only when a GitHub release exists for the tag: `sed` the compose image to `"$IMAGE:$MAJOR"` and upload `docker-compose.yml` and `.env.example`.
+5. Only when a GitHub release exists for the tag: `sed` the compose image to `"$IMAGE:$MAJOR"` and upload `docker-compose.yml` and `.env.example` as `env.example` (GitHub renames dot-file assets to `default.*`).
 
 **Outputs**: image digest; signed tags; SARIF report.
 
@@ -99,7 +99,7 @@ To make the fork the main repository (research R19), change the constant `UPSTRE
 ## First release gate (FR-002a)
 
 v0.1.0 is accepted when:
-- the upstream release has `docker-compose.yml` and `.env.example` attached
+- the upstream release has `docker-compose.yml` and `env.example` attached
 - `:0.1.0`, `:0.1` and `:0` exist for linux/amd64 and linux/arm64 under both `saurabhkashyap259` and `aktivolabs`
 - both builds pass `cosign verify`
 - Trivy has no unfixed CRITICAL findings

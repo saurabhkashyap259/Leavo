@@ -8,8 +8,8 @@ Compose plugin.
 ```bash
 mkdir leavo && cd leavo
 curl -LO https://github.com/saurabhkashyap259/Leavo/releases/latest/download/docker-compose.yml
-curl -LO https://github.com/saurabhkashyap259/Leavo/releases/latest/download/.env.example
-mv .env.example .env
+curl -LO https://github.com/saurabhkashyap259/Leavo/releases/latest/download/env.example
+mv env.example .env
 ```
 
 ## 2. Fill in `.env`

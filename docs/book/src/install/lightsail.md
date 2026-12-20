@@ -59,7 +59,7 @@ V=vX.Y.Z   # the release you're installing
 REL=https://github.com/saurabhkashyap259/Leavo/releases/download/$V
 RAW=https://raw.githubusercontent.com/saurabhkashyap259/Leavo/$V/deploy/lightsail
 curl -fsSLO $REL/docker-compose.yml
-curl -fsSL $REL/.env.example -o .env
+curl -fsSL $REL/env.example -o .env
 for f in docker-compose.override.yml Caddyfile verify.sh backup.sh backup.env.example \
          leavo-backup.service leavo-backup.timer iam-backup-policy.json; do
   curl -fsSLO "$RAW/$f"

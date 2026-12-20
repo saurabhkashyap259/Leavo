@@ -104,6 +104,33 @@ def test_operator_files_are_attached_only_upstream(repo_root):
     assert GUARD in str(attach[0].get("if", ""))
 
 
+def test_release_assets_are_uploaded_without_a_leading_dot(repo_root):
+    """GitHub renames a dot-file asset (``.env.example`` becomes ``default.env.example``).
+
+    The install docs download the asset by name, so the uploaded name must survive as is.
+    v0.1.1 shipped ``default.env.example`` and the documented URL returned 404.
+    """
+    attach = [s for s in image_steps(repo_root) if "gh release upload" in str(s.get("run", ""))]
+    assert attach
+    upload = next(
+        line for line in str(attach[0]["run"]).splitlines() if "gh release upload" in line
+    )
+    files = [w for w in upload.split()[4:] if not w.startswith("-")]
+    names = [f.rsplit("/", 1)[-1] for f in files]
+    assert "env.example" in names, names
+    assert not [n for n in names if n.startswith(".")], names
+
+
+DOCS_WITH_DOWNLOADS = ["README.md", "docs/book/src/quickstart.md", "docs/book/src/install/lightsail.md"]
+
+
+@pytest.mark.parametrize("doc", DOCS_WITH_DOWNLOADS)
+def test_docs_download_the_env_file_by_its_asset_name(repo_root, doc):
+    text = (repo_root / doc).read_text()
+    assert "/env.example" in text, f"{doc} must download the release's env.example"
+    assert "/.env.example" not in text, f"{doc} uses a release URL GitHub never serves"
+
+
 def test_tag_builds_take_the_version_from_the_tag(repo_root):
     text = str(image_steps(repo_root))
     assert "github.ref_name" in text or "GITHUB_REF_NAME" in text

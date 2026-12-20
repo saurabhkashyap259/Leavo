@@ -1,6 +1,6 @@
 # T216 — releases: release-please opens/updates the release PR from conventional commits; when
 # it is merged, build the multi-arch image, push it to GHCR as X.Y.Z, X.Y and X, sign it with
-# cosign (keyless), scan it with Trivy, and attach docker-compose.yml and .env.example.
+# cosign (keyless), scan it with Trivy, and attach docker-compose.yml and env.example.
 #
 # Feature 002 (contracts/release-pipeline.md): releases are cut only in the upstream repository.
 # A fork (such as aktivolabs/Leavo) builds its own signed image when a v* tag is pushed to it.
@@ -117,4 +117,7 @@ jobs:
         run: |
           cp docker-compose.yml /tmp/docker-compose.yml
           sed -i "s#ghcr.io/saurabhkashyap259/leavo:[0-9][0-9]*#${IMAGE}:${VERSION%%.*}#" /tmp/docker-compose.yml
-          gh release upload "$TAG" /tmp/docker-compose.yml .env.example --clobber
+          # GitHub renames a dot-file asset (.env.example -> default.env.example), so upload
+          # it without the dot; the install docs download env.example.
+          cp .env.example /tmp/env.example
+          gh release upload "$TAG" /tmp/docker-compose.yml /tmp/env.example --clobber
