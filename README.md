@@ -24,7 +24,7 @@ year-end carry forward and an import from Keka — in one Docker image with Post
 
 ```bash
 curl -LO https://github.com/saurabhkashyap259/Leavo/releases/latest/download/docker-compose.yml
-curl -LO https://github.com/saurabhkashyap259/Leavo/releases/latest/download/.env.example && mv .env.example .env
+curl -LO https://github.com/saurabhkashyap259/Leavo/releases/latest/download/env.example && mv env.example .env
 # fill in .env (database password, public URL, secret key, SMTP), then:
 docker compose up -d && docker compose logs leavo | grep "Setup token"
 ```

@@ -104,7 +104,7 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   - `docs/book/src/quickstart.md`, `docs/book/src/install/*.md` and `docs/book/src/operate/upgrade.md`
   - `scripts/ci/upgrade_test.sh`: set `REGISTRY_IMAGE="ghcr.io/${GITHUB_REPOSITORY:-saurabhkashyap259/Leavo}"`, lowercased. Make sure it still logs `no previous release yet; skipping` and exits 0 when there's no release.
 - [X] T020 [US1] Run the full suite: pytest, `cargo test --workspace`, `actionlint` and `shellcheck`. Everything passes. Open **one upstream PR** with T008–T019, signed off with DCO, and merge it once CI is green (quickstart A.1). This needs the copyright sign-off from T007.
-- [ ] T021 [US1] Merge the release PR that release-please opens. Check the **first-release gate**, FR-002a (quickstart A.2 and A.7):
+- [X] T021 [US1] Merge the release PR that release-please opens. Check the **first-release gate**, FR-002a (quickstart A.2 and A.7):
   - the GitHub release `v0.1.0` has `docker-compose.yml` and `.env.example`
   - `ghcr.io/saurabhkashyap259/leavo:0.1.0`, `:0.1` and `:0` exist, and `docker buildx imagetools inspect` lists linux/amd64 and linux/arm64
   - Trivy passed
@@ -115,6 +115,13 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   **Outcome (2026-12-19):** `v0.1.0` was tagged, but its image job failed before building: `aquasecurity/trivy-action@0.28.0` no longer resolves (the action's tags are now `v`-prefixed). No image or files were published, and the tag's workflow can't be fixed, so the fix (trivy-action pinned by commit SHA) ships as **v0.1.1**. Run this gate, and T022–T025, against `v0.1.1`.
 
   Then remove `"release-as": "0.1.0"` from `release-please-config.json` in a small upstream PR. The manifest already says 0.1.0, so the pin was only needed for this first release; left in, every later release would be 0.1.0 again.
+
+  **Outcome (2026-12-20), gate passed on `v0.1.1`:**
+  - the images `0.1.1`, `0.1` and `0` are one digest, built for linux/amd64 and linux/arm64, and signed
+  - both Trivy steps passed
+  - `upgrade-test` logged that v0.1.0 has no published image, then `no previous release yet; skipping`.
+
+  One defect: GitHub renamed the uploaded `.env.example` to `default.env.example`, so the documented download URL returned 404. The workflow now uploads it as `env.example`, the docs download that name, and `env.example` was added to `v0.1.1` by hand.
 - [ ] T022 [US1] (FR-006, FR-006a) The org owner forks `saurabhkashyap259/Leavo` into `aktivolabs`, copying `main` only (quickstart A.3). In the fork:
   - enable Actions and set workflow permissions to read and write
   - leave scheduled workflows off
