@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.1](https://github.com/saurabhkashyap259/Leavo/compare/v0.1.0...v0.1.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **ci:** upgrade test skips releases whose image was never published ([1636933](https://github.com/saurabhkashyap259/Leavo/commit/1636933f8d2e9585142f882b85d77e2921ad8bfc))
+* **release:** pin trivy-action by commit so the image build runs ([842363e](https://github.com/saurabhkashyap259/Leavo/commit/842363ee2e5fbd0e50e4e7f5e5d76a8936029515))
+* **release:** pin trivy-action by commit so the image build runs ([bea607c](https://github.com/saurabhkashyap259/Leavo/commit/bea607c39113a66e654abe33fcaca5fbad21ff8f))
+
 ## [0.1.0](https://github.com/saurabhkashyap259/Leavo/compare/v0.1.0...v0.1.0) (2026-12-19)
 
 
