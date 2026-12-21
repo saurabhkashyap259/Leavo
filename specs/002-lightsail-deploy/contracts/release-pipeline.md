@@ -26,7 +26,7 @@ Steps, in order:
 1. `IMAGE=ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')`, written to `$GITHUB_ENV`. **No later step may build an image reference from `github.repository` directly.**
 2. Build for `linux/amd64,linux/arm64` with provenance and SBOM. Push the tags `VERSION`, `MAJOR.MINOR` and `MAJOR`.
 3. `cosign sign --yes "$IMAGE@$DIGEST"`.
-4. Trivy scan of `"$IMAGE@$DIGEST"`, severities CRITICAL and HIGH, ignore-unfixed, uploaded as SARIF.
+4. Trivy scan of `"$IMAGE@$DIGEST"`, severities CRITICAL and HIGH, ignore-unfixed. The CRITICAL gate (exit code 1) runs next; only then is the report uploaded as SARIF, and only in public repositories (code scanning in a private repository needs a paid add-on).
 5. Only when a GitHub release exists for the tag: `sed` the compose image to `"$IMAGE:$MAJOR"` and upload `docker-compose.yml` and `.env.example` as `env.example` (GitHub renames dot-file assets to `default.*`).
 
 **Outputs**: image digest; signed tags; SARIF report.

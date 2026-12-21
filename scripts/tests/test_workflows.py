@@ -165,3 +165,18 @@ def test_rust_ci_fits_a_private_repository_runner(repo_root):
     ci = load_yaml(repo_root / ".github" / "workflows" / "ci.yml")
     env = {**ci.get("env", {}), **ci["jobs"]["rust"].get("env", {})}
     assert str(env.get("CARGO_PROFILE_DEV_DEBUG")) == "0", env
+
+
+def test_critical_gate_does_not_depend_on_the_sarif_upload(repo_root):
+    """The CRITICAL gate (FR-004) must run even where code scanning isn't available.
+
+    In the private company copy, code scanning is off (it needs a paid add-on), so uploading the
+    SARIF report failed, and the gate after it was skipped: the image was pushed unscanned. The
+    gate now runs first, and the upload runs only in public repositories.
+    """
+    steps = image_steps(repo_root)
+    names = [s.get("name", s.get("uses", "")) for s in steps]
+    gate = next(i for i, s in enumerate(steps) if "CRITICAL findings" in str(s.get("name", "")))
+    upload = next(i for i, s in enumerate(steps) if "upload-sarif" in str(s.get("uses", "")))
+    assert gate < upload, names
+    assert "github.event.repository.private" in str(steps[upload].get("if", "")), steps[upload]
