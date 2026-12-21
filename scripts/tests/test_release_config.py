@@ -72,3 +72,25 @@ def test_release_as_only_pins_the_first_release(repo_root):
         assert manifest != "0.1.0" or (repo_root / "CHANGELOG.md").exists(), (
             "first release not cut yet: pin it with release-as"
         )
+
+
+# Workspace crates are path packages, so their Cargo.lock entries have no `source` key.
+# release-please's TOML updater accepts this filter; a name filter (`@.name == ...`) matches nothing.
+CARGO_LOCK_PATH = "$.package[?(!@.source)].version"
+
+
+def test_extra_files_bump_the_workspace_crates_in_cargo_lock(repo_root):
+    """Without this, every release leaves Cargo.lock behind and `cargo --locked` fails."""
+    extra = load_config(repo_root)["packages"]["."].get("extra-files", [])
+    assert {"type": "toml", "path": "Cargo.lock", "jsonpath": CARGO_LOCK_PATH} in extra
+
+
+def test_cargo_lock_workspace_versions_agree(repo_root):
+    import tomllib
+
+    manifest = json.loads((repo_root / ".release-please-manifest.json").read_text())["."]
+    lock = tomllib.loads((repo_root / "Cargo.lock").read_text())
+    workspace = {p["name"]: p["version"] for p in lock["package"] if "source" not in p}
+    assert workspace, "no workspace crates found in Cargo.lock"
+    stale = {name: v for name, v in workspace.items() if v != manifest}
+    assert not stale, f"Cargo.lock lags the release {manifest}: {stale}"

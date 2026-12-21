@@ -24,10 +24,10 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: python3 scripts/validate_holiday_packs.py
       - run: python3 -m pip install --quiet -r scripts/tests/requirements.txt && python3 -m pytest -q scripts/tests
-      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       # Integration tests start PostgreSQL through testcontainers (Docker is available on ubuntu-latest).
       # openapi_test fails if contracts/openapi.yaml is stale.
-      - run: cargo test --workspace
+      - run: cargo test --locked --workspace
 
   # Lints the CI and deploy tooling itself: workflow files and shell scripts.
   lint-tooling:
