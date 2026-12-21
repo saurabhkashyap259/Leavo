@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.3](https://github.com/saurabhkashyap259/Leavo/compare/v0.1.2...v0.1.3) (2026-12-21)
+
+
+### Bug Fixes
+
+* **ci:** build Rust tests without debug info ([e562dce](https://github.com/saurabhkashyap259/Leavo/commit/e562dce260931d698164cace1b1c786c81449f6c))
+* **release:** run the CRITICAL gate before the SARIF upload ([062a049](https://github.com/saurabhkashyap259/Leavo/commit/062a049b72202bf20a3a7e232df76c8c44213ce4))
+* **release:** run the CRITICAL gate before the SARIF upload ([4642f72](https://github.com/saurabhkashyap259/Leavo/commit/4642f72cc83a78ea6b0596e4c6bdc3651ac990d7))
+
 ## [0.1.2](https://github.com/saurabhkashyap259/Leavo/compare/v0.1.1...v0.1.2) (2026-12-20)
 
 
