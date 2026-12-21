@@ -48,7 +48,7 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
 - [ ] T007 [P] Get sign-off on the open assumptions in `spec.md › Assumptions`, and record each answer in task-002 Notes:
   - the MIT copyright holder (the owner): this blocks T020
   - 35-day retention under PDPA (HR or legal): this blocks T058
-  - a public company image (IT): this blocks T024.
+  - ~~a public company image (IT): this blocks T024.~~ Superseded 2026-12-21: the company copy and its image are private.
 
 **Checkpoint**: two MFA-protected IAM users exist, the vault exists, the SES identity is pending verification and production access has been requested.
 
@@ -122,19 +122,23 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   - `upgrade-test` logged that v0.1.0 has no published image, then `no previous release yet; skipping`.
 
   One defect: GitHub renamed the uploaded `.env.example` to `default.env.example`, so the documented download URL returned 404. The workflow now uploads it as `env.example`, the docs download that name, and `env.example` was added to `v0.1.1` by hand.
-- [ ] T022 [US1] (FR-006, FR-006a) The org owner forks `saurabhkashyap259/Leavo` into `aktivolabs`, copying `main` only (quickstart A.3). In the fork:
+- [ ] T022 [US1] (FR-006, FR-006a) The org owner creates the company copy of `saurabhkashyap259/Leavo` in `aktivolabs` (quickstart A.3). Because the company wants it private, this is a **private copy**, not a GitHub fork: `gh repo create Aktivolabs/Leavo --private`, then push upstream's `main`. In the copy:
   - enable Actions and set workflow permissions to read and write
   - leave scheduled workflows off
   - add a **branch ruleset** on `main` (no force-push, no deletion)
   - add a **tag ruleset** on `v*` (creation only by admins, no updates or deletions; FR-006a)
   - make only the operator and the backup admin repository admins.
-- [ ] T023 [US1] Push the tag to the fork (quickstart A.4): `git remote add company https://github.com/aktivolabs/Leavo.git && git fetch origin --tags && git push company v0.1.0`. Confirm that `git ls-remote` shows the same `v0.1.0^{}` commit in both repositories.
+
+  **Outcome (2026-12-21):** a public fork was made first, but GitHub doesn't allow a fork of a public repository to be private, so it was deleted and `Aktivolabs/Leavo` was created as a private copy. Workflow permissions are read and write, and scheduled jobs skip themselves (they're limited to upstream). Rulesets: `main` can't be force-pushed or deleted; `v*` tags can be created only by repository admins and can't be updated or deleted by anyone. Still open: making only the operator and the backup admin repository admins.
+- [X] T023 [US1] Push the tag to the fork (quickstart A.4): `git remote add company https://github.com/Aktivolabs/Leavo.git && git fetch origin --tags && git push company v0.1.2` (v0.1.0 has no image; see T021). Confirm that `git ls-remote` shows the same commit for the tag in both repositories.
+
+  **Outcome (2026-12-21):** pushed `main` and `v0.1.2`; both repositories show `b8d9894` for each. The tag is lightweight, so compare `refs/tags/v0.1.2*`, not `^{}` (which prints nothing for a lightweight tag).
 - [ ] T024 [US1] After the fork's `release` run (quickstart A.5 and A.6; FR-004, FR-004a):
-  - check that `ghcr.io/aktivolabs/leavo:0.1.0`, `:0.1` and `:0` exist for both architectures
-  - set the package to **Public** and link it to the fork (this needs IT's sign-off from T007; otherwise keep it private and create a read-only pull token in the vault)
-  - run `cosign verify ghcr.io/aktivolabs/leavo:0.1.0 --certificate-identity-regexp '^https://github.com/aktivolabs/Leavo/\.github/workflows/release\.yml@refs/tags/v' --certificate-oidc-issuer https://token.actions.githubusercontent.com`
+  - check that `ghcr.io/aktivolabs/leavo:0.1.2`, `:0.1` and `:0` exist for both architectures
+  - keep the package **private**, check it's linked to the copy, and create the server's read-only pull token (classic, `read:packages` only, ideally from a bot account in the org) in the vault
+  - run `cosign verify ghcr.io/aktivolabs/leavo:0.1.2 --certificate-identity-regexp '^https://github.com/Aktivolabs/Leavo/\.github/workflows/release\.yml@refs/tags/v' --certificate-oidc-issuer https://token.actions.githubusercontent.com`
   - confirm that no `release-please`, `demo-reset` or `docs` run exists in the fork's Actions tab.
-- [ ] T025 [US1] Smoke-test the company build with no server: on a laptop, run `LEAVO_IMAGE=ghcr.io/aktivolabs/leavo:0.1.0 scripts/ci/install_smoke.sh` and get a pass. Record the result in task-002 Notes.
+- [ ] T025 [US1] Smoke-test the company build with no server: on a laptop, run `LEAVO_IMAGE=ghcr.io/aktivolabs/leavo:0.1.2 scripts/ci/install_smoke.sh` and get a pass. Record the result in task-002 Notes.
 
 **Checkpoint**: US1 is complete. A licensed, signed, scanned company build exists, and the pipeline is protected by tests.
 
@@ -471,7 +475,7 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
 
 - **Setup (Phase 1)**: no dependencies.
 - **Foundational (Phase 2)**: no repository dependency, so start on day 1 in parallel with Phase 1 and US1. It blocks every AWS task in US2–US5.
-- **US1 (Phase 3)**: depends on Setup. T020 needs the copyright sign-off (T007). T024's public image needs IT's sign-off (T007).
+- **US1 (Phase 3)**: depends on Setup. T020 needs the copyright sign-off (T007). T024's pull token needs the vault (T005).
 - **US2 (Phase 4)**: kit tests and code (T026–T035) depend only on Setup and can run in parallel with US1. Server tasks (T036–T042) need US1 (a company build), Foundational (IAM, SES) and T035 (the kit in a release).
 - **US3 (Phase 5)**: T043–T046 can start once Foundational is done. T047 waits for the first full month after US2.
 - **US4 (Phase 6)**: repository tasks (T048–T056) can run in parallel with US1 and US2. Server tasks need US2 to be live. **The restore drill (T065) must pass before US7.**

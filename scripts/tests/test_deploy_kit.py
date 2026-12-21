@@ -145,3 +145,33 @@ def test_fork_promotion_is_documented(repo_root):
         assert phrase in text
     summary = (repo_root / "docs" / "book" / "src" / "SUMMARY.md").read_text()
     assert "operate/fork.md" in summary
+
+
+# A company copy can be a public fork or a private copy (a fork of a public repository can't be
+# made private). A private copy has no "Sync fork" button, and its image is private, so the
+# server must log in to the registry with a read-only token.
+
+
+def test_own_copy_doc_covers_a_private_copy(repo_root):
+    text = doc(repo_root, "fork.md")
+    for phrase in ("private copy", "--private", "Package settings", "read:packages"):
+        assert phrase in text, phrase
+
+
+def test_upgrade_syncs_an_own_copy_with_a_fast_forward_push(repo_root):
+    text = doc(repo_root, "upgrade.md")
+    assert "git push company origin/main:main" in text
+    assert "Sync fork" in text  # the public-fork path stays documented
+
+
+def test_lightsail_install_uses_your_own_image_and_can_pull_a_private_one(repo_root):
+    text = (repo_root / "docs" / "book" / "src" / "install" / "lightsail.md").read_text()
+    assert "LEAVO_IMAGE=ghcr.io/<owner>/leavo:" in text
+    assert "docker login ghcr.io" in text
+    assert "--password-stdin" in text  # never put the token on the command line
+    assert "read:packages" in text
+
+
+def test_secret_rotation_covers_the_registry_pull_token(repo_root):
+    text = doc(repo_root, "secret-rotation.md")
+    assert "read:packages" in text

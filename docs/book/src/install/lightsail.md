@@ -81,6 +81,24 @@ LEAVO_METRICS_TOKEN=<openssl rand -hex 24>
 `LEAVO_TRUSTED_PROXIES` must equal the network subnet in `docker-compose.override.yml`, so that
 sign-in rate limits see each person's address rather than Caddy's.
 
+If you run [your own copy](../operate/fork.md), use its image rather than upstream's. Add this to
+`.env`, with the version you're installing:
+
+```bash
+LEAVO_IMAGE=ghcr.io/<owner>/leavo:X.Y
+```
+
+If that copy is private, its image is too. Log the server in once with a read-only token (a
+classic personal access token with only `read:packages`). `read -s` keeps it out of the shell
+history and off the command line:
+
+```bash
+read -rs TOKEN && echo "$TOKEN" | docker login ghcr.io -u <account> --password-stdin && unset TOKEN
+```
+
+Docker stores it in `/root/.docker/config.json`; [rotate it](../operate/secret-rotation.md#registry-pull-token)
+before it expires.
+
 Start it and check it:
 
 ```bash

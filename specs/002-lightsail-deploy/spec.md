@@ -10,7 +10,7 @@
 
 Leavo v1 (feature 001) is built and merged but runs only on developer machines. Aktivolabs has approved running it for its own employees, about 25 people. It will run in the company's AWS account on AWS Lightsail in the Singapore region, and the total monthly AWS bill for Leavo must stay **below $20**. After a three-week pilot with one team, everyone moves over, and the Keka subscription can be cancelled.
 
-The code stays in its owner's personal, public repository. The company does not take ownership. Instead, the code is released under the **MIT licence**, and the company runs it from **its own fork** in the `aktivolabs` GitHub organisation, which produces the company's own release build.
+The code stays in its owner's personal, public repository. The company does not take ownership. Instead, the code is released under the **MIT licence**, and the company runs it from **its own fork** in the `aktivolabs` GitHub organisation, which produces the company's own release build. The company keeps this repository private, so the "fork" is a **private copy** rather than a GitHub fork (a fork of a public repository can't be private).
 
 ### Actors
 
@@ -24,6 +24,10 @@ The code stays in its owner's personal, public repository. The company does not 
 
 ## Clarifications
 
+### Session 2026-12-21
+
+- Q: Must the company's repository be private? → A: Yes. A fork of a public repository can't be private, so the company runs a private copy (an ordinary repository with the same history) instead of a GitHub fork. Releases reach it by pushing upstream's `main` (fast-forward only) and the release tag. Its image is private, and the server pulls it with a read-only token.
+
 ### Session 2026-12-18
 
 - Q: How do administrators get remote access to the server? → A: Only through the Lightsail browser console, tied to the operator's AWS login with MFA. The remote-login port is closed to the internet.
@@ -33,7 +37,7 @@ The code stays in its owner's personal, public repository. The company does not 
 
 ### Checklist review 2026-12-18
 
-All 40 items in [checklists/deploy.md](checklists/deploy.md) were settled with the defaults below. Four are kept as assumptions to confirm: the MIT copyright holder, 35-day backup retention against data-protection rules, a public build image, and whether GST applies.
+All 40 items in [checklists/deploy.md](checklists/deploy.md) were settled with the defaults below. Four were kept as assumptions to confirm: the MIT copyright holder, 35-day backup retention against data-protection rules, a public build image (since replaced: the image is private, see Clarifications 2026-12-21), and whether GST applies.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -278,7 +282,7 @@ Balances for one team are imported from Keka and checked by HR. That team uses L
 ### Key Entities
 
 - **Upstream repository**: the maintainer's personal, public code repository. It is where development happens and where releases and version tags are created.
-- **Company fork**: Aktivolabs' copy in the `aktivolabs` organisation. It has the same history as upstream, no changes of its own, and produces the company's builds.
+- **Company fork**: Aktivolabs' private copy in the `aktivolabs` organisation (an ordinary repository, not a GitHub fork). It has the same history as upstream, no changes of its own, and produces the company's builds. "Syncing" it means pushing upstream's `main` to it as a fast-forward.
 - **Release build**: a signed, scanned, versioned build of Leavo, published under the account of the repository that built it.
 - **Production server**: the single Lightsail server in Singapore that runs Leavo, its database and the secure web front.
 - **Backup copies**: daily server snapshots (7 kept) and nightly database and uploads copies (kept 35 days) in the separate storage location.
@@ -312,10 +316,10 @@ Balances for one team are imported from Keka and checked by HR. That team uses L
 - **Cost growth**: snapshot storage stays under about $3 a month, data transfer stays inside the plan's 3 TB allowance, and email stays under 10,000 messages a month. The budget alerts (FR-016) catch any departure.
 - **1 GB fallback**: moving to the 1 GB plan is considered if the month-end forecast is above $18 for two months in a row, or if the budget holder lowers the cap.
 - **Backup retention**: 35 days is assumed to fit the company's data-protection obligations (for example, Singapore's PDPA). HR or legal confirm this before go-live. The retention is the shortest period that still allows a month-old problem to be recovered.
-- **Public build image**: the company's build image is public. It holds only the open-source code and no company data or secrets. IT confirms this fits company policy; if not, the image is made private and the server pulls with a read-only token.
+- **Private build image**: the company's build image is private, because the company copy is private. The server pulls it with a read-only token (`read:packages` only), held in the vault and rotated before it expires.
 - **Readiness endpoint over plain HTTP**: it is public and returns only "ready" or "not ready", with no version, data or error detail. This is accepted so the health check stays free.
 - **Backup admin**: one named person besides the operator holds AWS and password-manager access (FR-010a), and is named in the runbook.
-- **Visibility**: the company fork is public, because a fork of a public repository must be. Nothing secret or company-specific is committed to it.
+- **Visibility**: the company fork is a **private copy**, not a GitHub fork, because a fork of a public repository can't be private (decided 2026-12-21). Nothing secret or company-specific is committed to it all the same. Keyless signatures still go to Sigstore's public log, which names the repository.
 - **MIT copyright line**: names the repository owner ("Saurabh Kashyap"). The owner confirms this before the licence change is merged.
 - **Release fix**: the release fix and licence changes follow the project's test-first practice. Release and fork behaviour is verified with dry runs and a test tag before the real release.
 - **Scale**: the user count stays around 25 during the period of this feature. Growth beyond a few hundred users is out of scope.

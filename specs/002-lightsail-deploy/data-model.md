@@ -11,7 +11,7 @@ This feature adds **no database tables, columns or migrations**. Leavo's schema 
 | Entity | Identity | Attributes | Rules |
 |--------|----------|------------|-------|
 | **Upstream repository** | `github.com/saurabhkashyap259/Leavo` | public; owner: the maintainer; licence MIT | The only place releases are cut (FR-002). Runs `release-please`, `demo-reset` and `docs`. |
-| **Company fork** | `github.com/aktivolabs/Leavo` | public (a fork of a public repo); admins from Aktivolabs; the maintainer has write access | `main` matches upstream exactly. Direct pushes to `main` are blocked; only syncing changes it (FR-006). Actions on; scheduled workflows off. |
+| **Company fork** | `github.com/Aktivolabs/Leavo` | **private copy**, not a GitHub fork (a fork of a public repo can't be private); admins from Aktivolabs | `main` matches upstream exactly. It changes only by a fast-forward push of upstream's `main`; force-pushes and deletion are blocked (FR-006). Actions on; scheduled workflows off. Its image `ghcr.io/aktivolabs/leavo` is private. |
 
 **Sync rule**: `fork/main` is always an ancestor of, or equal to, `upstream/main`. Any other state counts as drift and fails the sync check (SC-008).
 

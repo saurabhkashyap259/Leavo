@@ -182,7 +182,7 @@ future-tasks/task-002-deploy-aws-lightsail.md         # status and decisions kep
 | 2. Deploy kit with tests, the `deploy-kit` CI job, `install/lightsail.md` | FR-009, FR-010, FR-019 to FR-021, FR-025, FR-026 | — (parallel with 1) | Maintainer |
 | 3. First upstream release `v0.1.0`, then the kit in the next release (`v0.1.1` or later) | US1, US2 | `v0.1.0`: step 1 merged. Kit release: step 2 merged | Maintainer |
 | 4. Budget, SES identity and production-access request (**start on day 1**) | US3, FR-013 to FR-017 | AWS access, DNS admin | Operator, IT |
-| 5. Fork, settings, tag push, company image public | US1 | 3 (`v0.1.0`), org owner | Org owner, operator |
+| 5. Private company copy, settings, tag push, private image and pull token | US1 | 3 (`v0.1.0`), org owner | Org owner, operator |
 | 6. Lightsail instance, firewall, snapshots, alarms, DNS, hardening | US2, US5 | 4 | Operator, IT |
 | 7. Deploy, `verify.sh`, port scan, setup wizard, end-to-end email check | US2 | 5 and 6; the kit release from step 3; SES approval or the relay fallback | Operator, HR admin |
 | 8. Health check and SNS; S3 bucket, IAM, timer; failure test; missing-copy alarm; restore drill (both routes) | US4, US5 | 7 | Operator |

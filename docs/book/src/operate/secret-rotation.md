@@ -7,6 +7,7 @@
 | `LEAVO_METRICS_TOKEN` | `.env` | when someone who had access leaves |
 | `LEAVO_SECRET_KEY` (signing key) | `.env` | only after a suspected compromise: it signs everyone out |
 | `DB_PASSWORD` | `.env` | only after a suspected compromise |
+| Registry pull token (private image only) | `/root/.docker/config.json` | **before it expires**, and when someone who had access leaves |
 
 Keep a copy of each new value in your password manager, and update your backup of `.env`.
 Run these as root in the install directory (for example `/opt/leavo`).
@@ -25,6 +26,22 @@ Run these as root in the install directory (for example `/opt/leavo`).
 1. In IAM, create a **second** access key for the backup user (a user can have two).
 2. Put it in `backup.env`, then run `./backup.sh` and check that the two new objects appear.
 3. Delete the old access key.
+
+## Registry pull token
+
+Only needed if you run a [private copy](fork.md#a-public-fork-or-a-private-copy), whose image is
+private.
+
+1. Create a new classic personal access token with only the `read:packages` scope, from the same
+   account as before.
+2. On the server, log in with it (it replaces the stored one), then check a pull works:
+
+   ```bash
+   read -rs TOKEN && echo "$TOKEN" | docker login ghcr.io -u <account> --password-stdin
+   docker compose pull leavo
+   ```
+
+3. Delete the old token in GitHub.
 
 ## Metrics token
 

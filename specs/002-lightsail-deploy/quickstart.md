@@ -14,22 +14,26 @@ Values used: host `leavo.aktivolabs.com`, region `ap-southeast-1`, fork `aktivol
 2. **Upstream**: merge the release PR that release-please opens. Check that:
    - the GitHub release `v0.1.0` exists, with `docker-compose.yml` and `.env.example`
    - `ghcr.io/saurabhkashyap259/leavo:0.1.0` exists.
-3. **Company org owner**: fork `saurabhkashyap259/Leavo` into `aktivolabs`, copying `main` only. Then, in the fork:
-   - Actions › enable workflows
+3. **Company org owner**: create the company copy. It's private, so it's an ordinary repository, not a GitHub fork (a fork of a public repository can't be private):
+   ```bash
+   gh repo create Aktivolabs/Leavo --private
+   git remote add company https://github.com/Aktivolabs/Leavo.git
+   git push company origin/main:main
+   ```
+   Then, in the copy:
    - Settings › Actions › Workflow permissions › Read and write
-   - Rules › branch ruleset on `main`: no force-push, no deletion (changes only by sync)
+   - Rules › branch ruleset on `main`: no force-push, no deletion (changes only by a fast-forward push of upstream's `main`)
    - Rules › tag ruleset on `v*`: creation only by admins (the operator and the backup admin); no updates or deletions (FR-006a)
    - leave scheduled workflows off.
 4. Push the tag to the fork:
    ```bash
-   git remote add company https://github.com/aktivolabs/Leavo.git
-   git fetch origin --tags && git push company v0.1.0
-   git ls-remote origin 'refs/tags/v0.1.0^{}'; git ls-remote company 'refs/tags/v0.1.0^{}'   # same commit
+   git fetch origin --tags && git push company v0.1.2
+   git ls-remote origin 'refs/tags/v0.1.2*'; git ls-remote company 'refs/tags/v0.1.2*'   # same commit(s)
    ```
 5. Wait for the fork's `release` run. Then:
-   - check that `ghcr.io/aktivolabs/leavo:0.1.0`, `:0.1` and `:0` exist
-   - set the package's visibility to **Public** and link it to the fork
-   - check the build: `cosign verify ghcr.io/aktivolabs/leavo:0.1.0 --certificate-identity-regexp '^https://github.com/aktivolabs/Leavo/\.github/workflows/release\.yml@refs/tags/v' --certificate-oidc-issuer https://token.actions.githubusercontent.com`
+   - check that `ghcr.io/aktivolabs/leavo:0.1.2`, `:0.1` and `:0` exist
+   - keep the package **private**, check it's linked to the copy, and create the server's read-only pull token (`read:packages` only) in the vault
+   - check the build: `cosign verify ghcr.io/aktivolabs/leavo:0.1.2 --certificate-identity-regexp '^https://github.com/Aktivolabs/Leavo/\.github/workflows/release\.yml@refs/tags/v' --certificate-oidc-issuer https://token.actions.githubusercontent.com`
    - check the Trivy step: no unfixed CRITICAL findings (FR-004).
 6. Confirm the upstream-only workflows didn't run in the fork: the Actions tab shows no `release-please`, `demo-reset` or `docs` runs.
 7. **First-release gate (FR-002a)**: also check that `:0.1.0`, `:0.1` and `:0` list both `linux/amd64` and `linux/arm64` in both registries (`docker buildx imagetools inspect`), and that the upstream `upgrade-test` log says `no previous release yet; skipping`.
@@ -184,9 +188,9 @@ Values used: host `leavo.aktivolabs.com`, region `ap-southeast-1`, fork `aktivol
 
 Do this after 20:00 SGT or at a weekend. Announce it at least 1 working day ahead in the all-staff channel, and keep the interruption to 15 minutes or less (FR-030). An urgent security fix or outage recovery may happen at any time, with as much notice as possible and the HR admin informed.
 
-1. Upstream has released `vX.Y.Z`. In the fork, press **Sync fork** (it must fast-forward), then:
+1. Upstream has released `vX.Y.Z`. Bring it into the company copy (the `main` push must fast-forward):
    ```bash
-   git fetch origin --tags && git push company vX.Y.Z
+   git fetch origin --tags && git push company origin/main:main && git push company vX.Y.Z
    ```
    Wait until the fork's image is signed and scanned. Then, before touching the server:
    - check that the tag's commit is the same in both repositories (as in A.4)
