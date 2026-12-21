@@ -138,6 +138,8 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   - keep the package **private**, check it's linked to the copy, and create the server's read-only pull token (classic, `read:packages` only, ideally from a bot account in the org) in the vault
   - run `cosign verify ghcr.io/aktivolabs/leavo:0.1.2 --certificate-identity-regexp '^https://github.com/Aktivolabs/Leavo/\.github/workflows/release\.yml@refs/tags/v' --certificate-oidc-issuer https://token.actions.githubusercontent.com`
   - confirm that no `release-please`, `demo-reset` or `docs` run exists in the fork's Actions tab.
+
+  **Outcome (2026-12-21), first company build of `v0.1.2`:** the image was built (2 h 13 min on the private runner, with no cache), pushed and signed, but the run then failed: uploading the Trivy report needs code scanning, which is off in a private repository without the paid add-on. That failure skipped the CRITICAL gate, so this image has **not** passed FR-004. The gate now runs before the upload, and the upload runs only in public repositories. Before deploying, either scan this image's digest with Trivy (`--severity CRITICAL --ignore-unfixed --exit-code 1`) or use the next release, built with the fix.
 - [ ] T025 [US1] Smoke-test the company build with no server: on a laptop, run `LEAVO_IMAGE=ghcr.io/aktivolabs/leavo:0.1.2 scripts/ci/install_smoke.sh` and get a pass. Record the result in task-002 Notes.
 
 **Checkpoint**: US1 is complete. A licensed, signed, scanned company build exists, and the pipeline is protected by tests.
