@@ -27,13 +27,13 @@ Values used: host `leavo.aktivolabs.com`, region `ap-southeast-1`, fork `aktivol
    - leave scheduled workflows off.
 4. Push the tag to the fork:
    ```bash
-   git fetch origin --tags && git push company v0.1.2
-   git ls-remote origin 'refs/tags/v0.1.2*'; git ls-remote company 'refs/tags/v0.1.2*'   # same commit(s)
+   git fetch origin --tags && git push company v0.1.3
+   git ls-remote origin 'refs/tags/v0.1.3*'; git ls-remote company 'refs/tags/v0.1.3*'   # same commit(s)
    ```
 5. Wait for the fork's `release` run. Then:
-   - check that `ghcr.io/aktivolabs/leavo:0.1.2`, `:0.1` and `:0` exist
+   - check that `ghcr.io/aktivolabs/leavo:0.1.3`, `:0.1` and `:0` exist
    - keep the package **private**, check it's linked to the copy, and create the server's read-only pull token (`read:packages` only) in the vault
-   - check the build: `cosign verify ghcr.io/aktivolabs/leavo:0.1.2 --certificate-identity-regexp '^https://github.com/Aktivolabs/Leavo/\.github/workflows/release\.yml@refs/tags/v' --certificate-oidc-issuer https://token.actions.githubusercontent.com`
+   - check the build: `cosign verify ghcr.io/aktivolabs/leavo:0.1.3 --certificate-identity-regexp '^https://github.com/Aktivolabs/Leavo/\.github/workflows/release\.yml@refs/tags/v' --certificate-oidc-issuer https://token.actions.githubusercontent.com`
    - check the Trivy step: no unfixed CRITICAL findings (FR-004).
 6. Confirm the upstream-only workflows didn't run in the fork: the Actions tab shows no `release-please`, `demo-reset` or `docs` runs.
 7. **First-release gate (FR-002a)**: also check that `:0.1.0`, `:0.1` and `:0` list both `linux/amd64` and `linux/arm64` in both registries (`docker buildx imagetools inspect`), and that the upstream `upgrade-test` log says `no previous release yet; skipping`.
