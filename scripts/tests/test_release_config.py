@@ -94,3 +94,14 @@ def test_cargo_lock_workspace_versions_agree(repo_root):
     assert workspace, "no workspace crates found in Cargo.lock"
     stale = {name: v for name, v in workspace.items() if v != manifest}
     assert not stale, f"Cargo.lock lags the release {manifest}: {stale}"
+
+
+def test_changelog_lists_each_change_once_per_release(repo_root):
+    """Merge commits made release-please list a PR twice (its merge commit and its own commit).
+    The repository now squash-merges with the PR title, so each release lists a change once."""
+    duplicates = []
+    for section in re.split(r"^## ", (repo_root / "CHANGELOG.md").read_text(), flags=re.M)[1:]:
+        version = section.split("]", 1)[0].lstrip("[")
+        entries = re.findall(r"^\* (.+?) \(\[[0-9a-f]{7}\]", section, flags=re.M)
+        duplicates += [f"{version}: {e}" for e in set(entries) if entries.count(e) > 1]
+    assert not duplicates, f"listed more than once: {sorted(duplicates)}"
