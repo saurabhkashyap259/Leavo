@@ -159,7 +159,9 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   - the Actions tab has no `demo-reset` run; the one `docs` run and the `release-please` job in all five `release` runs skipped themselves.
 
   Still open: the server's read-only pull token (classic, `read:packages` only, ideally from a bot account) in the vault. The work account's gh token now has `read:packages`, but it also has `repo` and `workflow`, so don't use it on the server.
-- [ ] T025 [US1] Smoke-test the company build with no server: on a laptop, run `LEAVO_IMAGE=ghcr.io/aktivolabs/leavo:0.1.3 scripts/ci/install_smoke.sh` (after `docker login ghcr.io` with a `read:packages` token, since the package is private) and get a pass. Record the result in task-002 Notes.
+- [X] T025 [US1] Smoke-test the company build with no server: on a laptop, run `IMAGE=ghcr.io/aktivolabs/leavo:0.1.3 scripts/ci/install_smoke.sh` (after `docker login ghcr.io` with a `read:packages` token, since the package is private) and get a pass. Record the result in task-002 Notes.
+
+  **Outcome (2026-12-21):** passed. `docker compose up` to a signed-in admin took 13 s (limit 5 minutes) with `ghcr.io/aktivolabs/leavo:0.1.3` (`sha256:b85fe6055721…`, run as linux/arm64 on an Apple-silicon laptop). The script reads `IMAGE`, not `LEAVO_IMAGE`. The image was pulled beforehand with a `read:packages` login, and the stack and its volumes were removed afterwards. Mailpit's host port was moved to 18025 (with `INSTALL_MAILPIT_URL=http://localhost:18025`) because another Mailpit already held 8025 on the laptop.
 
 **Checkpoint**: US1 is complete. A licensed, signed, scanned company build exists, and the pipeline is protected by tests.
 
