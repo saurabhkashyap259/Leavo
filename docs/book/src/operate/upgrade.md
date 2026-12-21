@@ -24,13 +24,20 @@ A notice you can copy:
 
 If your organisation builds its own image from a fork of this repository:
 
-1. On GitHub, **Sync fork**. It must fast-forward: your fork's `main` holds no changes of its own.
+1. Bring upstream's `main` across. It must fast-forward: your copy's `main` holds no changes of
+   its own.
+   - A public fork: on GitHub, **Sync fork**.
+   - A [private copy](fork.md#a-public-fork-or-a-private-copy): push it.
+
+     ```bash
+     git fetch origin && git push company origin/main:main
+     ```
 2. Push the release tag to your fork, and check that it points at the same commit as upstream:
 
    ```bash
    git fetch origin --tags && git push company vX.Y.Z
-   git ls-remote origin 'refs/tags/vX.Y.Z^{}'
-   git ls-remote company 'refs/tags/vX.Y.Z^{}'   # must print the same commit
+   git ls-remote origin 'refs/tags/vX.Y.Z*'
+   git ls-remote company 'refs/tags/vX.Y.Z*'   # must print the same commit(s)
    ```
 
 3. Wait for your fork's `release` workflow. Then check the image's signature before using it:

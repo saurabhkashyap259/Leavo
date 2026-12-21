@@ -81,7 +81,7 @@ To make the fork the main repository (research R19), change the constant `UPSTRE
 
 ## Fork protections (FR-006, FR-006a)
 
-- **Branch ruleset on `main`**: no force-push and no deletion. Changes arrive only through "Sync fork", which fast-forwards.
+- **Branch ruleset on `main`**: no force-push and no deletion. Changes arrive only as a fast-forward push of upstream's `main` (the company copy is private, so it isn't a GitHub fork and has no "Sync fork").
 - **Tag ruleset on `v*`**: only repository admins (the operator and the backup admin) may create tags; updating and deleting are blocked.
 - **Before deploying `vX.Y.Z`**:
   - `git rev-parse vX.Y.Z^{commit}` is the same in both repositories

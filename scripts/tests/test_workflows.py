@@ -153,3 +153,15 @@ def test_trivy_action_is_pinned_to_a_commit(repo_root):
     for ref, comment in uses:
         assert re.fullmatch(r"[0-9a-f]{40}", ref), f"trivy-action@{ref} is not a commit SHA"
         assert re.search(r"#\s*v\d+\.\d+\.\d+", comment), "add the version as a `# vX.Y.Z` comment"
+
+
+def test_rust_ci_fits_a_private_repository_runner(repo_root):
+    """Private repositories get smaller runners (about 14 GB of free disk).
+
+    A cold `cargo clippy` + `cargo test` with full debug info filled the disk in the private
+    company copy (the linker failed with 3 MB left). Building without debug info keeps it well
+    inside; panics still report their file and line.
+    """
+    ci = load_yaml(repo_root / ".github" / "workflows" / "ci.yml")
+    env = {**ci.get("env", {}), **ci["jobs"]["rust"].get("env", {})}
+    assert str(env.get("CARGO_PROFILE_DEV_DEBUG")) == "0", env

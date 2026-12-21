@@ -11,6 +11,10 @@ env:
 jobs:
   rust:
     runs-on: ubuntu-latest
+    env:
+      # Private repositories get smaller runners (about 14 GB free). A cold build with full debug
+      # info filled the disk there; panics still report their file and line without it.
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

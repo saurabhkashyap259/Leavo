@@ -1,10 +1,44 @@
 # Run from your own fork
 
-Organisations can run Leavo from a fork of this repository, so their builds come from an account
-they control. The fork stays identical to upstream: it receives code only by **Sync fork**, and
-each release tag pushed to it builds, signs and scans the fork's own image
-(`ghcr.io/<owner>/leavo`). Releases themselves are cut only upstream; in a fork, only CI and that
-tag-triggered image build run. The steps for each release are in [Upgrade](upgrade.md#if-you-run-your-own-fork).
+Organisations can run Leavo from their own copy of this repository, so their builds come from an
+account they control. The copy stays identical to upstream: it only ever receives upstream's
+`main` and release tags, and each release tag pushed to it builds, signs and scans the copy's own
+image (`ghcr.io/<owner>/leavo`). Releases themselves are cut only upstream; in a copy, only CI
+and that tag-triggered image build run. The steps for each release are in
+[Upgrade](upgrade.md#if-you-run-your-own-fork).
+
+## A public fork or a private copy
+
+A **public fork** is the simplest: press **Fork** on GitHub, and bring releases in with
+**Sync fork**. Its image can be public, so the server pulls it without signing in.
+
+GitHub doesn't let a fork of a public repository be private. If your organisation needs the
+repository private, make a **private copy** instead. It's an ordinary repository, not a fork:
+
+```bash
+gh repo create <owner>/Leavo --private
+git remote add company https://github.com/<owner>/Leavo.git
+git push company origin/main:main
+```
+
+What changes with a private copy:
+
+- **Syncing**: there's no **Sync fork** button. Push upstream's `main` instead (see
+  [Upgrade](upgrade.md#if-you-run-your-own-fork)); the branch rule that blocks force-pushes makes
+  sure it only fast-forwards.
+- **The image is private.** The first tag push creates `ghcr.io/<owner>/leavo` as a private
+  package. Check its **Package settings** link it to the repository. The server then pulls with
+  a read-only token: a classic personal access token with only the `read:packages` scope, ideally
+  from a bot account that is a member of the organisation, not a person's own account. Store it in
+  the password manager and put it on the server as shown in the
+  [Lightsail guide](../install/lightsail.md#3-install-leavo). Rotate it before it expires
+  ([Secret rotation](secret-rotation.md)).
+- **Actions minutes**: builds in a private repository count against the organisation's Actions
+  minutes, and run on smaller runners than public ones (2 CPUs, about 14 GB of free disk). A
+  release build takes about an hour on a public repository and longer on a private one, mostly
+  compiling for arm64 under emulation.
+- **Signatures**: keyless signing records each signature in Sigstore's public transparency log,
+  which shows the repository's name and the workflow that signed it. The code stays private.
 
 ## Making the fork the main repository
 

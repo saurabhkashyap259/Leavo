@@ -308,7 +308,7 @@ Company values (host, sender, bucket name, alert email) exist only in `.env` and
 ## R18. Upgrade and rollback
 
 **Decision**:
-- **Bring a release to the company**: "Sync fork" (or `gh repo sync aktivolabs/Leavo`), then `git push company vX.Y.Z`, then wait for the fork's `release` run.
+- **Bring a release to the company**: `git push company origin/main:main` (the company copy is private, so there's no "Sync fork"), then `git push company vX.Y.Z`, then wait for the copy's `release` run.
 - **Upgrade the server**, after 20:00 SGT or at a weekend:
   1. `backup.sh --label pre-upgrade`
   2. `docker compose pull`
