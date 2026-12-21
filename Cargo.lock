@@ -1955,7 +1955,7 @@ dependencies = [
 
 [[package]]
 name = "leavo-api"
-version = "0.1.0"
+version = "0.1.3"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2000,7 +2000,7 @@ dependencies = [
 
 [[package]]
 name = "leavo-core"
-version = "0.1.0"
+version = "0.1.3"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -2020,7 +2020,7 @@ dependencies = [
 
 [[package]]
 name = "leavo-db"
-version = "0.1.0"
+version = "0.1.3"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2044,7 +2044,7 @@ dependencies = [
 
 [[package]]
 name = "leavo-email"
-version = "0.1.0"
+version = "0.1.3"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2060,7 +2060,7 @@ dependencies = [
 
 [[package]]
 name = "leavo-importers"
-version = "0.1.0"
+version = "0.1.3"
 dependencies = [
  "chrono",
  "csv",
@@ -2074,7 +2074,7 @@ dependencies = [
 
 [[package]]
 name = "leavo-storage"
-version = "0.1.0"
+version = "0.1.3"
 dependencies = [
  "async-trait",
  "bytes",
@@ -2090,7 +2090,7 @@ dependencies = [
 
 [[package]]
 name = "leavo-worker"
-version = "0.1.0"
+version = "0.1.3"
 dependencies = [
  "async-trait",
  "chrono",

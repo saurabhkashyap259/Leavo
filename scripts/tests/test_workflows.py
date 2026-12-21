@@ -180,3 +180,13 @@ def test_critical_gate_does_not_depend_on_the_sarif_upload(repo_root):
     upload = next(i for i, s in enumerate(steps) if "upload-sarif" in str(s.get("uses", "")))
     assert gate < upload, names
     assert "github.event.repository.private" in str(steps[upload].get("if", "")), steps[upload]
+
+
+def test_rust_ci_refuses_a_stale_cargo_lock(repo_root):
+    """CI must build with the committed Cargo.lock, so a lock that lags Cargo.toml fails the PR."""
+    steps = load_yaml(repo_root / ".github" / "workflows" / "ci.yml")["jobs"]["rust"]["steps"]
+    runs = [s.get("run", "") for s in steps]
+    for command in ("cargo clippy", "cargo test"):
+        matching = [r for r in runs if r.startswith(command)]
+        assert matching, f"no `{command}` step in the rust job"
+        assert all("--locked" in r for r in matching), f"`{command}` must pass --locked"

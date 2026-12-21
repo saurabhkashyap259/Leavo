@@ -133,14 +133,25 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
 - [X] T023 [US1] Push the tag to the fork (quickstart A.4): `git remote add company https://github.com/Aktivolabs/Leavo.git && git fetch origin --tags && git push company v0.1.2` (v0.1.0 has no image; see T021). Confirm that `git ls-remote` shows the same commit for the tag in both repositories.
 
   **Outcome (2026-12-21):** pushed `main` and `v0.1.2`; both repositories show `b8d9894` for each. The tag is lightweight, so compare `refs/tags/v0.1.2*`, not `^{}` (which prints nothing for a lightweight tag).
+
+  **Outcome (2026-12-21), `v0.1.3`:** after the gate fix shipped in v0.1.3, `main` was fast-forwarded to `1edabcd` in the copy and `v0.1.3` pushed; both repositories show `1edabcd` for the tag. This is the release to deploy (see T024).
 - [ ] T024 [US1] After the fork's `release` run (quickstart A.5 and A.6; FR-004, FR-004a):
-  - check that `ghcr.io/aktivolabs/leavo:0.1.2`, `:0.1` and `:0` exist for both architectures
+  - check the run's log: `Block on unfixed CRITICAL findings (FR-004)` passed, and `Upload the scan to code scanning (public repositories)` was skipped
+  - check that `ghcr.io/aktivolabs/leavo:0.1.3`, `:0.1` and `:0` exist for both architectures
   - keep the package **private**, check it's linked to the copy, and create the server's read-only pull token (classic, `read:packages` only, ideally from a bot account in the org) in the vault
-  - run `cosign verify ghcr.io/aktivolabs/leavo:0.1.2 --certificate-identity-regexp '^https://github.com/Aktivolabs/Leavo/\.github/workflows/release\.yml@refs/tags/v' --certificate-oidc-issuer https://token.actions.githubusercontent.com`
+  - run `cosign verify ghcr.io/aktivolabs/leavo:0.1.3 --certificate-identity-regexp '^https://github.com/Aktivolabs/Leavo/\.github/workflows/release\.yml@refs/tags/v' --certificate-oidc-issuer https://token.actions.githubusercontent.com`
   - confirm that no `release-please`, `demo-reset` or `docs` run exists in the fork's Actions tab.
 
-  **Outcome (2026-12-21), first company build of `v0.1.2`:** the image was built (2 h 13 min on the private runner, with no cache), pushed and signed, but the run then failed: uploading the Trivy report needs code scanning, which is off in a private repository without the paid add-on. That failure skipped the CRITICAL gate, so this image has **not** passed FR-004. The gate now runs before the upload, and the upload runs only in public repositories. Before deploying, either scan this image's digest with Trivy (`--severity CRITICAL --ignore-unfixed --exit-code 1`) or use the next release, built with the fix.
-- [ ] T025 [US1] Smoke-test the company build with no server: on a laptop, run `LEAVO_IMAGE=ghcr.io/aktivolabs/leavo:0.1.2 scripts/ci/install_smoke.sh` and get a pass. Record the result in task-002 Notes.
+  **Outcome (2026-12-21), first company build of `v0.1.2`:** the image was built (2 h 13 min on the private runner, with no cache), pushed and signed, but the run then failed: uploading the Trivy report needs code scanning, which is off in a private repository without the paid add-on. That failure skipped the CRITICAL gate, so this image has **not** passed FR-004. The gate now runs before the upload, and the upload runs only in public repositories. Before deploying, either scan this image's digest with Trivy (`--severity CRITICAL --ignore-unfixed --exit-code 1`) or use the next release, built with the fix. The next release is `v0.1.3`; its company build is the one to check above.
+
+  **Outcome (2026-12-21), company build of `v0.1.3`:** the run passed in 2 h 18 min (the build step 2 h 17 min). From its log:
+  - `0.1.3`, `0.1`, `0` and `latest` were pushed as one digest, `sha256:b85fe605…69473fea3`, built for linux/amd64 and linux/arm64
+  - the image was signed (Rekor entry 4527720364)
+  - the CRITICAL gate ran and passed: 0 unfixed CRITICAL findings (Debian 12.15). The code-scanning upload was skipped, as intended in a private repository
+  - the operator files weren't attached; that step runs only upstream, and the install docs download them from the upstream release.
+
+  This is the first company image that has passed FR-004. Still open: inspecting the package and running `cosign verify` with a `read:packages` token, keeping the package private and linked to the copy, the server's pull token, and the Actions-tab check.
+- [ ] T025 [US1] Smoke-test the company build with no server: on a laptop, run `LEAVO_IMAGE=ghcr.io/aktivolabs/leavo:0.1.3 scripts/ci/install_smoke.sh` (after `docker login ghcr.io` with a `read:packages` token, since the package is private) and get a pass. Record the result in task-002 Notes.
 
 **Checkpoint**: US1 is complete. A licensed, signed, scanned company build exists, and the pipeline is protected by tests.
 
@@ -204,7 +215,9 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   It must be shellcheck-clean. T027 now passes.
 - [X] T033 [US2] Run `scripts/ci/lightsail_kit_smoke.sh` and the `deploy-kit` job until green. Add the `.env` keys from contracts/server-env.md that the kit needs (`LEAVO_HOST`, `ACME_EMAIL`, `LEAVO_TRUSTED_PROXIES=172.30.0.0/24`) as commented examples in `deploy/lightsail/README.md`, **not** in `.env.example`. No new Leavo variables are added (constitution II).
 - [X] T034 [P] [US2] Write the generic guide `docs/book/src/install/lightsail.md` (FR-026; no company names): instance size, firewall, static IP, DNS, hardening, kit install, `verify.sh`, email options, backups, monitoring and upgrade. Link it from `docs/book/src/SUMMARY.md`, and point to it from `deploy/lightsail/README.md`. Build the docs with `mdbook build docs/book` without errors.
-- [ ] T035 [US2] Merge the kit, the CI job and the docs upstream in a PR with CI green. Then cut `v0.1.1` (or ship with the next release) so the kit ships in a tagged release. Push the tag to the fork and repeat T023–T024 for it.
+- [X] T035 [US2] Merge the kit, the CI job and the docs upstream in a PR with CI green. Then cut `v0.1.1` (or ship with the next release) so the kit ships in a tagged release. Push the tag to the fork and repeat T023–T024 for it.
+
+  **Outcome (2026-12-21):** the kit, the `deploy-kit` job and the docs merged in PR #2 (`337a081`) and are in every tag from `v0.1.0`; `v0.1.1` was the first release with a published image. The company copy has `v0.1.2` and `v0.1.3`; checking its image continues in T024.
 - [ ] T036 [US2] **Lightsail** (quickstart C; FR-008, FR-010; data-model): create `leavo-prod` with Ubuntu 24.04, 2 GB, in ap-southeast-1a, tagged `project=leavo`. Attach a static IP. Firewall, for IPv4 and IPv6: 80 and 443 from anywhere, 22 **restricted to Lightsail browser SSH**, nothing else. Store the default key pair in the vault and label it as for emergencies only (FR-010b).
 - [ ] T037 [US2] **Hardening** on the server (research R14; FR-012):
   - install Docker Engine and the Compose plugin
@@ -330,7 +343,9 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   - "never export or share snapshots".
 
   Link it from `docs/book/src/install/lightsail.md`.
-- [ ] T056 [US4] Merge T048–T055 upstream with CI green, then release and push the tag to the fork (as in T035).
+- [X] T056 [US4] Merge T048–T055 upstream with CI green, then release and push the tag to the fork (as in T035).
+
+  **Outcome (2026-12-21):** the backup code merged in PR #2 with the kit, so it ships in the same releases and tags as T035.
 - [ ] T057 [US4] **Snapshots** (FR-018, FR-018a): turn on automatic snapshots for `leavo-prod` at **18:00 UTC** (02:00 SGT); Lightsail keeps 7. Confirm that only the two IAM users from T004 have Lightsail access. Write "never export, copy or share snapshots" in the runbook.
 - [ ] T058 [US4] **S3** (quickstart F.1; FR-019): create `aktivolabs-leavo-backups` in ap-southeast-1 with Block Public Access on, owner-enforced ownership, SSE-S3 default encryption and versioning off. Add a lifecycle rule to expire `leavo/` after **35 days** (needs the PDPA confirmation from T007). Tag `project=leavo`.
 - [ ] T059 [US4] **IAM** (quickstart F.2; FR-020): create `leavo-backup` with no console access, and attach `iam-backup-policy.json` with the bucket and sender filled in. Create an access key, put it in `/opt/leavo/backup.env` (mode 600, root), and save it in the vault. Mark its rotation date as 12 months ahead (FR-011a).
