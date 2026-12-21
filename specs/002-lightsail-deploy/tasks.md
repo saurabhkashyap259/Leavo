@@ -150,7 +150,15 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   - the CRITICAL gate ran and passed: 0 unfixed CRITICAL findings (Debian 12.15). The code-scanning upload was skipped, as intended in a private repository
   - the operator files weren't attached; that step runs only upstream, and the install docs download them from the upstream release.
 
-  This is the first company image that has passed FR-004. Still open: inspecting the package and running `cosign verify` with a `read:packages` token, keeping the package private and linked to the copy, the server's pull token, and the Actions-tab check.
+  This is the first company image that has passed FR-004.
+
+  **Outcome (2026-12-21), checks with a `read:packages` token:**
+  - the package `ghcr.io/aktivolabs/leavo` is **private** and linked to `Aktivolabs/Leavo`
+  - `0.1.3`, `0.1`, `0` and `latest` are one digest, `sha256:b85fe6055721…`, listing linux/amd64 and linux/arm64 (`docker buildx imagetools inspect`)
+  - `cosign verify` (cosign v2.6.1, the identity regexp above) passed: subject `https://github.com/Aktivolabs/Leavo/.github/workflows/release.yml@refs/tags/v0.1.3`, commit `1edabcd`
+  - the Actions tab has no `demo-reset` run; the one `docs` run and the `release-please` job in all five `release` runs skipped themselves.
+
+  Still open: the server's read-only pull token (classic, `read:packages` only, ideally from a bot account) in the vault. The work account's gh token now has `read:packages`, but it also has `repo` and `workflow`, so don't use it on the server.
 - [ ] T025 [US1] Smoke-test the company build with no server: on a laptop, run `LEAVO_IMAGE=ghcr.io/aktivolabs/leavo:0.1.3 scripts/ci/install_smoke.sh` (after `docker login ghcr.io` with a `read:packages` token, since the package is private) and get a pass. Record the result in task-002 Notes.
 
 **Checkpoint**: US1 is complete. A licensed, signed, scanned company build exists, and the pipeline is protected by tests.
