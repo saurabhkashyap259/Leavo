@@ -193,14 +193,14 @@ future-tasks/task-002-deploy-aws-lightsail.md         # status and decisions kep
 
 | Item | Monthly |
 |------|--------:|
-| Lightsail 2 GB, ap-southeast-1 | $11.77 |
+| Lightsail 2 GB, ap-southeast-1 | $12.00 |
 | Automatic snapshots, 7 kept | $0.50–2.00 |
 | S3 backups | < $0.10 |
 | SES | about $0.10 |
 | Route 53 HTTP health check | $0–0.75 |
 | CloudWatch alarms (2), one custom metric, SNS email (2 topics), Budgets, Anomaly Detection | $0 (free tier) |
 | Quarterly restore drill, ≤ 8 h of a 2 GB instance | ≈ $0.04 a month averaged (≈ $0.13 a drill) |
-| **Total** | **about $12.50–14.80** (about $13.60–16.10 with 9% GST) |
+| **Total** | **about $12.75–15.05** (about $13.90–16.40 with 9% GST) |
 
 The cap is judged on the invoice after tax, counting resources tagged `project=leavo` plus SES in Singapore (FR-015). Budget alerts trigger no automatic action; the operator responds within 2 working days (FR-016a). Moving to the 1 GB plan is considered if the forecast is above $18 for two months running.
 
