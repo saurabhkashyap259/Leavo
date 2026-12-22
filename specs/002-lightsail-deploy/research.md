@@ -91,7 +91,7 @@ A pytest check enforces the rule over all of `.github/workflows/*.yml`, with an 
 
 **Decision**: Lightsail Linux/Unix, blueprint "OS only: Ubuntu 24.04 LTS", 2 GB plan (2 vCPU, 60 GB SSD), `ap-southeast-1a`, named `leavo-prod` with tags `project=leavo` and `env=prod`, plus one attached static IP.
 
-Price: $0.01612 an hour × 730 h = **$11.77 a month**. That includes a public IPv4 address and a 3 TB transfer allowance, and the static IP is free while attached.
+Price: **$12.00 a month** (plan `small_3_0`; it was $11.77 when this was researched, and AWS listed $12.00 on 2026-12-22). That includes a public IPv4 address and a 3 TB transfer allowance, and the static IP is free while attached.
 
 **Rationale**: The constitution's baseline is 1 vCPU and 1 GB for Leavo with Postgres. 2 GB adds room for Caddy, image pulls during upgrades, `pg_dump` and the backup container. Ubuntu LTS gets security updates until 2029, and Docker's apt repository supports it.
 
@@ -216,7 +216,7 @@ Object names include the running Leavo version, read with `docker compose exec -
   No List, Get or Delete permissions (FR-020).
 - **Encryption (FR-019)**: SSE-S3, with keys managed by AWS. A customer-managed KMS key isn't needed for this data and would add cost and key management.
 - **Retention**: 35 days, an assumption pending HR or legal confirmation against PDPA (spec Assumptions).
-- **Restore drill** (FR-022), before go-live and every quarter. The temporary instance lives **at most 8 hours**, about $0.13 at $0.01612 an hour, counted within the cap. Create a temporary 2 GB instance with the same Leavo version as the copy, install Docker and the deploy kit, then:
+- **Restore drill** (FR-022), before go-live and every quarter. The temporary instance lives **at most 8 hours**, about $0.13 at $0.0164 an hour, counted within the cap. Create a temporary 2 GB instance with the same Leavo version as the copy, install Docker and the deploy kit, then:
   - an admin with read access downloads the dump and uploads tarball
   - restore them using `operate/backup-restore.md`
   - check the "working again" conditions: counts of employees, leave requests and ledger entries; 3 sampled balances; one attachment; admin sign-in
@@ -255,15 +255,15 @@ Object names include the running Leavo version, read with `docker compose exec -
 
 | Item | Cost |
 |------|-----:|
-| Lightsail 2 GB | $11.77 |
+| Lightsail 2 GB | $12.00 |
 | Snapshots | $0.50–2.00 |
 | S3 | < $0.10 |
 | SES | about $0.10 |
 | Route 53 health check | $0–0.75 |
 | CloudWatch, SNS, Budgets | $0 |
-| **Total** | **about $12.50–14.80** |
+| **Total** | **about $12.75–15.05** |
 
-Singapore GST at 9%, if it applies, brings this to about $13.60–16.10. **That's under $20 in every case.**
+Singapore GST at 9%, if it applies, brings this to about $13.90–16.40. **That's under $20 in every case.**
 
 **Measuring Leavo's cost (FR-015)**: the sum of costs tagged `project=leavo`, plus SES in ap-southeast-1, which only Leavo uses, taken from Cost Explorer after tax. If the account runs nothing else, it's the whole invoice.
 

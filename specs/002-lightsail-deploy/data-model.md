@@ -47,7 +47,7 @@ Every resource that supports tags carries `project=leavo`, and `env=prod` where 
 
 | Entity | Name / ID | Region | Key attributes | Monthly cost |
 |--------|-----------|--------|----------------|-------------:|
-| Lightsail instance | `leavo-prod` | ap-southeast-1a | Ubuntu 24.04 LTS, 2 GB plan; automatic snapshots at 18:00 UTC | $11.77 |
+| Lightsail instance | `leavo-prod` | ap-southeast-1a | Ubuntu 24.04 LTS, 2 GB plan; automatic snapshots at 18:00 UTC | $12.00 |
 | Static IP | `leavo-prod-ip` | ap-southeast-1 | attached to `leavo-prod` | $0 while attached |
 | Instance firewall | on `leavo-prod` | — | see [contracts/network-surface.md](contracts/network-surface.md) | $0 |
 | Automatic snapshots | `leavo-prod-auto-*` | ap-southeast-1 | daily, newest 7 kept | $0.50–2.00 |

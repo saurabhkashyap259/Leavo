@@ -229,6 +229,8 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
 
   **Outcome (2026-12-21):** the kit, the `deploy-kit` job and the docs merged in PR #2 (`337a081`) and are in every tag from `v0.1.0`; `v0.1.1` was the first release with a published image. The company copy has `v0.1.2` and `v0.1.3`; checking its image continues in T024.
 - [ ] T036 [US2] **Lightsail** (quickstart C; FR-008, FR-010; data-model): create `leavo-prod` with Ubuntu 24.04, 2 GB, in ap-southeast-1a, tagged `project=leavo`. Attach a static IP. Firewall, for IPv4 and IPv6: 80 and 443 from anywhere, 22 **restricted to Lightsail browser SSH**, nothing else. Store the default key pair in the vault and label it as for emergencies only (FR-010b).
+
+  **Outcome (2026-12-22), created; key pair still to do:** `leavo-prod` is running in ap-southeast-1a on `ubuntu_24_04` with plan `small_3_0` (dual-stack), tagged `project=leavo` and `env=prod`. Static IP `leavo-prod-ip` is allocated and attached (Lightsail static IPs can't be tagged). Firewall: 80 and 443 open to `0.0.0.0/0` and `::/0`; 22 open only to the `lightsail-connect` alias, with no IPv4 or IPv6 ranges; nothing else. The 2 GB plan now costs **$12.00 a month**, not the $11.77 researched; the cost tables in plan.md, research.md and data-model.md are updated and stay under the cap. The instance uses `LightsailDefaultKeyPair`, which wasn't downloaded: it goes into the vault once T005 is done. The static IP is not recorded here; take it from the Lightsail console for T038.
 - [ ] T037 [US2] **Hardening** on the server (research R14; FR-012):
   - install Docker Engine and the Compose plugin
   - `/etc/docker/daemon.json` with `json-file`, `max-size 10m`, `max-file 5`, then restart Docker
