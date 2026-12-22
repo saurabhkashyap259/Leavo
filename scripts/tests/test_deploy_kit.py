@@ -172,6 +172,14 @@ def test_lightsail_install_uses_your_own_image_and_can_pull_a_private_one(repo_r
     assert "read:packages" in text
 
 
+def test_lightsail_install_keeps_swap_as_a_last_resort(repo_root):
+    # research R14: 1 GB swap with vm.swappiness=10, kept across reboots
+    text = (repo_root / "docs" / "book" / "src" / "install" / "lightsail.md").read_text()
+    assert "fallocate -l 1G /swapfile" in text
+    assert "vm.swappiness=10" in text
+    assert "/etc/sysctl.d/" in text  # persists after a reboot, not just sysctl -w
+
+
 def test_secret_rotation_covers_the_registry_pull_token(repo_root):
     text = doc(repo_root, "secret-rotation.md")
     assert "read:packages" in text
