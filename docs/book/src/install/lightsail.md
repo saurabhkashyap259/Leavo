@@ -44,9 +44,10 @@ Unattended-Upgrade::Automatic-Reboot "true";
 Unattended-Upgrade::Automatic-Reboot-Time "19:00";
 EOF
 
-# 1 GB of swap
+# 1 GB of swap, used only when memory runs short (for example during an image pull)
 fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
 echo '/swapfile none swap sw 0 0' >> /etc/fstab
+echo 'vm.swappiness=10' > /etc/sysctl.d/99-swappiness.conf && sysctl --system
 ```
 
 The server's clock stays on UTC; Leavo's office time zone is set in its setup wizard.
