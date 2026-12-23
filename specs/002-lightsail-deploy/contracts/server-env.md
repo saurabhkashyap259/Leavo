@@ -14,8 +14,8 @@ Read by Docker Compose, Leavo and Caddy. **No new Leavo variables are introduced
 | `DB_PASSWORD` | `<openssl rand -hex 24>` | yes | Used by Compose for the `db` service and `DATABASE_URL` |
 | `LEAVO_BASE_URL` | `https://leavo.aktivolabs.com` | yes | Used in email links |
 | `LEAVO_SECRET_KEY` | `<openssl rand -hex 32>` | yes | Changing it signs everyone out |
-| `SMTP_URL` | `smtps://<ses-user>:<ses-pass>@email-smtp.ap-southeast-1.amazonaws.com:465` | yes | Fallback: `smtp://smtp-relay.gmail.com:587?tls=required` |
-| `EMAIL_FROM` | `Leavo <leavo@aktivolabs.com>` | yes | The sender address; confirm the mailbox name with IT |
+| `SMTP_URL` | `smtps://<access-key-id>:<derived-smtp-pass>@email-smtp.ap-southeast-1.amazonaws.com:465` | yes | Fallback: `smtp://smtp-relay.gmail.com:587?tls=required` |
+| `EMAIL_FROM` | `Leavo <team mailbox>` | yes | The existing team mailbox at aktivolabs.com; it receives bounces and replies. The address is in the vault |
 | `LEAVO_TRUSTED_PROXIES` | `172.30.0.0/24` | yes | Must equal the override's network subnet |
 | `LEAVO_METRICS_TOKEN` | `<openssl rand -hex 24>` | yes | `/metrics` is also blocked at Caddy |
 | `LEAVO_UPDATE_CHECK` | `true` | no | Default `true`; checks upstream releases daily |
@@ -34,11 +34,11 @@ Read only by `backup.sh`.
 | `BACKUP_BUCKET` | `aktivolabs-leavo-backups` | |
 | `BACKUP_PREFIX` | `leavo` | Object keys `<prefix>/YYYY/MM/DD/…` |
 | `AWS_REGION` | `ap-southeast-1` | |
-| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | `<leavo-backup keys>` | Write-only IAM user; rotated yearly |
-| `ALERT_FROM` | `leavo@aktivolabs.com` | Must match the IAM `ses:FromAddress` condition |
+| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | `<server access key>` | Second key of the operator's IAM user (not write-only; spec FR-020); rotated yearly |
+| `ALERT_FROM` | `<team mailbox>` | The same address as `EMAIL_FROM`; with the kit's write-only user it must match the `ses:FromAddress` condition |
 | `ALERT_TO` | `<operator email>[,<second email>]` | Backup-failure recipients |
 | `AWS_CLI_IMAGE` | *(optional)* | Overrides the pinned default in `backup.sh`, which Renovate keeps current (R13). Leave unset normally. |
-| `METRIC_NAMESPACE` | `Leavo/Backup` | Must match the IAM `cloudwatch:namespace` condition |
+| `METRIC_NAMESPACE` | `Leavo/Backup` | With the kit's write-only user, must match the `cloudwatch:namespace` condition |
 
 ## `backup.sh`: command-line contract
 

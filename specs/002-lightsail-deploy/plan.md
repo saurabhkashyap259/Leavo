@@ -10,7 +10,7 @@ Run Leavo for Aktivolabs' about 25 employees at `https://leavo.aktivolabs.com`:
 - on **one Lightsail 2 GB Ubuntu server in Singapore**, in the company's AWS account
 - with Docker Compose: Leavo, PostgreSQL, and Caddy for automatic HTTPS
 - sending email through **Amazon SES**, with the Google Workspace relay as fallback
-- with **daily snapshots** and **nightly write-only dumps to S3**
+- with **daily snapshots** and **nightly dumps to S3**
 - monitored by **Lightsail alarms and a Route 53 health check**
 - with **AWS Budgets** keeping the total at about $13–15, under the $20 cap.
 
@@ -91,7 +91,7 @@ No NEEDS CLARIFICATION items remain. All are settled in [research.md](research.m
 | IV | Tenant isolation in two layers | ✅ N/A | No schema, query or endpoint changes. |
 | V | Explainable balances | ✅ Pass | Keka balances enter through the existing import, which writes ledger entries. Restores bring back the ledger exactly as it was. |
 | VI | Pure, tested domain rules | ✅ N/A | No domain rule changes. |
-| VII | Data minimisation and privacy | ✅ Pass | Backups holding leave reasons and attachments go only to a private, encrypted bucket in the company account, kept 35 days (to be confirmed under PDPA). The server's key can't read or delete them. Snapshots are never shared or exported. Caddy keeps no access log; container logs are capped at 50 MB a service. Logs and failure emails never contain secrets. `/metrics` is blocked at the proxy. The update check sends nothing about the instance (existing behaviour). Only two named people hold AWS access, each with MFA. |
+| VII | Data minimisation and privacy | ✅ Pass | Backups holding leave reasons and attachments go only to a private, encrypted bucket in the company account, kept 35 days (to be confirmed under PDPA). The server's key is the operator's own, so it can read and delete them; this is an accepted deviation (spec FR-020, Clarifications 2026-12-23). Snapshots are never shared or exported. Caddy keeps no access log; container logs are capped at 50 MB a service. Logs and failure emails never contain secrets. `/metrics` is blocked at the proxy. The update check sends nothing about the instance (existing behaviour). Only one named person, the operator, holds AWS access, with MFA. |
 | VIII | Leave-only scope; settings, not special cases | ✅ Pass | The deploy kit is generic. Company values (host, sender, bucket, recipients) exist only in `.env` and `backup.env` on the server. |
 | IX | Safe upgrades | ✅ Pass | The release pipeline is fixed so that the upgrade test (`upgrade_test.sh`, with its corrected `REGISTRY_IMAGE`) runs from the second release on. Server upgrades always take a `pre-upgrade` dump first, and rolling back restores it, because migrations only move forward. |
 | X | Test-first (non-negotiable) | ✅ Pass | Every repository change has a failing test first ([research.md](research.md) R17). Infrastructure steps that can't be unit-tested have scripted checks (`verify.sh`) and manual acceptance steps in quickstart. |
@@ -100,7 +100,7 @@ No NEEDS CLARIFICATION items remain. All are settled in [research.md](research.m
 
 **Result**: PASS. No violations, so Complexity Tracking is empty.
 
-**Re-check after Phase 1 design**: PASS. The contracts add no Leavo environment variables (II). The network surface keeps the database and app private (VII). Backup keys are write-only (VII). The kit has no company names (VIII).
+**Re-check after Phase 1 design**: PASS. The contracts add no Leavo environment variables (II). The network surface keeps the database and app private (VII). Backup keys are the operator's own, an accepted deviation recorded in spec FR-020 (VII). The kit has no company names (VIII).
 
 ## Project Structure
 

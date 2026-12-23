@@ -42,7 +42,11 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
 
 **⚠️ CRITICAL**: no AWS resource for US2–US5 is created until T004–T006 are done.
 
-- [ ] T004 Name the operator and the **backup admin** (FR-010a). In the AWS account, create one IAM user for each, with console access, **MFA enforced**, and a policy limited to Lightsail, S3 bucket `aktivolabs-leavo-backups`, SES, Route 53 health checks, CloudWatch, SNS and Budgets. Confirm nobody uses the root user. Record both names in the runbook (T090).
+- [ ] T004 Name the operator and the **backup admin** (FR-010a). **Changed 2026-12-23** (spec Clarifications): no new IAM users. The operator's existing IAM user is the only AWS login, and the backup admin gets none. For that user:
+  - confirm **MFA** is on for console sign-in, and that nobody uses the root user
+  - have an AWS admin add S3 on `aktivolabs-leavo-backups`, Route 53 health checks, CloudWatch, SNS and Budgets to what it already has (Lightsail and SES; today it is denied SNS, Route 53 and the tagging API)
+  - create a **second access key** for the server (T059) and deactivate any key that has ever been pasted into a chat, email or ticket
+  - record both names in the runbook (T090).
 - [ ] T005 [P] Create the password-manager vault **"Leavo production"**, readable only by the operator and the backup admin (FR-011). It will hold every secret listed in `contracts/server-env.md`.
 - [X] T006 [P] **SES, ap-southeast-1** (FR-013, FR-014; quickstart B): create the domain identity `aktivolabs.com` with Easy DKIM and the custom MAIL FROM `ses-bounce.aktivolabs.com`. Send the DKIM CNAMEs, the MAIL FROM MX and the SPF TXT records to the DNS admin. Leave the root SPF record unchanged (FR-014a). **Submit the production-access request the same day.** Tag `project=leavo`.
 
@@ -52,7 +56,7 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   - 35-day retention under PDPA (HR or legal): this blocks T058
   - ~~a public company image (IT): this blocks T024.~~ Superseded 2026-12-21: the company copy and its image are private.
 
-**Checkpoint**: two MFA-protected IAM users exist, the vault exists, the SES identity is pending verification and production access has been requested.
+**Checkpoint**: the operator's IAM user has MFA and the permissions above, the vault exists, the SES identity is pending verification and production access has been requested.
 
 ---
 
@@ -247,13 +251,14 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
 
   **Outcome (2026-12-22):** the DNS admin added `leavo.aktivolabs.com` A (TTL 300) together with the T006 records, in one request. It resolves to the static IP of `leavo-prod-ip`, both from public resolvers and from the zone's Route 53 name server. Lightsail doesn't keep the server's IPv6 address fixed, so there's deliberately no AAAA record.
 - [ ] T039 [US2] **Email path** (FR-013, FR-014, FR-014b):
-  - if SES production access is granted, create SES SMTP credentials and store them in the vault
-  - if not, configure the Google Workspace relay (`smtp-relay.gmail.com:587`, restricted by the static IP), sending from `leavo@aktivolabs.com`.
+  - if SES production access is granted, put the SES SMTP credentials in `.env` and the vault
+  - if granted, the SMTP password is derived from the server access key (T059) with AWS's SMTP-password conversion for ap-southeast-1; there's no separate SMTP IAM user (Clarifications 2026-12-23)
+  - if not, configure the Google Workspace relay (`smtp-relay.gmail.com:587`, restricted by the static IP), sending from the team mailbox.
 
   Record which path is live in task-002 Notes.
 - [ ] T040 [US2] **Deploy** (quickstart D; FR-008, FR-009):
   - put `docker-compose.yml`, the kit from the release and `.env` into `/opt/leavo` (`.env` mode 600, owned by root)
-  - set `LEAVO_IMAGE=ghcr.io/aktivolabs/leavo:<exact version>`, `LEAVO_BASE_URL=https://leavo.aktivolabs.com`, `EMAIL_FROM=Leavo <leavo@aktivolabs.com>` and the remaining keys from contracts/server-env.md, with secrets generated on the server and copied to the vault
+  - set `LEAVO_IMAGE=ghcr.io/aktivolabs/leavo:<exact version>`, `LEAVO_BASE_URL=https://leavo.aktivolabs.com`, `EMAIL_FROM=Leavo <team mailbox>` (the address is in the vault) and the remaining keys from contracts/server-env.md, with secrets generated on the server and copied to the vault
   - run `docker compose up -d`; `leavo serve` applies migrations on start (constitution IX), so wait for `/readyz` to say `ready`
   - `./verify.sh` prints 7 × PASS.
 - [ ] T041 [US2] **Outside checks** (SC-007): from a laptop on a non-AWS network, run `nmap -Pn -p- <static IP>`. Only 80 and 443 are open, 22 is filtered, and nothing else answers. Check `https://leavo.aktivolabs.com/metrics` returns 404 and the certificate is valid. Record the output in task-002 Notes.
@@ -364,10 +369,10 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
 - [X] T056 [US4] Merge T048–T055 upstream with CI green, then release and push the tag to the fork (as in T035).
 
   **Outcome (2026-12-21):** the backup code merged in PR #2 with the kit, so it ships in the same releases and tags as T035.
-- [ ] T057 [US4] **Snapshots** (FR-018, FR-018a): turn on automatic snapshots for `leavo-prod` at **18:00 UTC** (02:00 SGT); Lightsail keeps 7. Confirm that only the two IAM users from T004 have Lightsail access. Write "never export, copy or share snapshots" in the runbook.
+- [ ] T057 [US4] **Snapshots** (FR-018, FR-018a): turn on automatic snapshots for `leavo-prod` at **18:00 UTC** (02:00 SGT); Lightsail keeps 7. Confirm that only the operator's IAM user from T004 has Lightsail access. Write "never export, copy or share snapshots" in the runbook.
 - [ ] T058 [US4] **S3** (quickstart F.1; FR-019): create `aktivolabs-leavo-backups` in ap-southeast-1 with Block Public Access on, owner-enforced ownership, SSE-S3 default encryption and versioning off. Add a lifecycle rule to expire `leavo/` after **35 days** (needs the PDPA confirmation from T007). Tag `project=leavo`.
-- [ ] T059 [US4] **IAM** (quickstart F.2; FR-020): create `leavo-backup` with no console access, and attach `iam-backup-policy.json` with the bucket and sender filled in. Create an access key, put it in `/opt/leavo/backup.env` (mode 600, root), and save it in the vault. Mark its rotation date as 12 months ahead (FR-011a).
-- [ ] T060 [US4] On the server, run `./backup.sh --dry-run`, then `./backup.sh`. Both objects appear under `leavo/YYYY/MM/DD/` with the `-vX.Y.Z` suffix. Using the backup user's keys, confirm that `aws s3 ls s3://aktivolabs-leavo-backups/` and `aws s3 rm` on one object both return **AccessDenied** (quickstart F.3 and F.4).
+- [ ] T059 [US4] **Server key** (quickstart F.2; FR-020): **changed 2026-12-23**, no `leavo-backup` user. Put the operator's second access key from T004 in `/opt/leavo/backup.env` (mode 600, root) and save it in the vault. Mark its rotation date as 12 months ahead (FR-011a). This key can read and delete backups and snapshots; that's the accepted deviation in spec FR-020.
+- [ ] T060 [US4] On the server, run `./backup.sh --dry-run`, then `./backup.sh`. Both objects appear under `leavo/YYYY/MM/DD/` with the `-vX.Y.Z` suffix. The AccessDenied check from quickstart F.4 doesn't apply, because the server key isn't write-only (FR-020); instead confirm the dump's object is SSE-S3 encrypted (quickstart F.3).
 - [ ] T061 [US4] Install the units: `cp leavo-backup.service leavo-backup.timer /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now leavo-backup.timer`. Check that `systemctl list-timers` shows the next run at 17:30 UTC.
 - [ ] T062 [US4] **Failure test** (FR-021): set a wrong `BACKUP_BUCKET` temporarily and run `./backup.sh`. It exits 5 and the failure email reaches the operator the same day. Restore the correct value.
 - [ ] T063 [US4] **Missing-copy alarm** (FR-021a; quickstart F.3a), in ap-southeast-1:

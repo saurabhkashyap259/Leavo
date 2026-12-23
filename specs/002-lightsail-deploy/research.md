@@ -114,7 +114,7 @@ Nothing else is open. Admins connect only through the Lightsail console's browse
 
 **Rationale**: It meets FR-010 and SC-007. An internet scan sees 22 as filtered, because only AWS's console ranges reach it, and only 80 and 443 answer. Access follows the IAM user, so offboarding is one step.
 
-**Who has access (FR-010a)**: two named people, the operator and one backup admin. Each has their own IAM user with MFA and a policy limited to Lightsail, the backup bucket, SES, Route 53 health checks, CloudWatch, SNS and Budgets. The root user isn't used. Access is removed on the day someone leaves the role.
+**Who has access (FR-010a)**: one named person, the operator, with their own IAM user and MFA (Clarifications 2026-12-23; the backup admin has no AWS login). The user needs Lightsail, SES, S3 on the backup bucket, Route 53 health checks, CloudWatch, SNS and Budgets. The root user isn't used. Access is removed on the day someone leaves the role.
 
 **Emergency key (FR-010b)**: used only when browser SSH is unavailable. The person:
 1. adds a temporary firewall rule for port 22 from their own `/32` address
@@ -171,7 +171,8 @@ Leavo's `/readyz` returns 503 when the database is unreachable or a migration is
 - **Custom MAIL FROM**: a subdomain such as `ses-bounce.aktivolabs.com`, with its own MX and SPF records.
 - **No change to the root SPF record.** DMARC passes through DKIM alignment, and bounces are handled on the subdomain. Google Workspace delivery is untouched (FR-014a).
 - Request production access before the pilot (FR-014).
-- `SMTP_URL=smtps://<smtp-user>:<smtp-pass>@email-smtp.ap-southeast-1.amazonaws.com:465`, `EMAIL_FROM=Leavo <leavo@aktivolabs.com>` (sender to confirm).
+- `SMTP_URL=smtps://<smtp-user>:<smtp-pass>@email-smtp.ap-southeast-1.amazonaws.com:465`, `EMAIL_FROM=Leavo <team mailbox>`: the existing team mailbox at aktivolabs.com, which receives bounces, complaints and replies (Clarifications 2026-12-23). The address is in the vault, not here.
+- SMTP credentials: derived from the operator's server access key with AWS's documented SMTP-password conversion for ap-southeast-1, rather than from a separate SMTP IAM user.
 
 **Fallback (FR-014b)**: the Google Workspace SMTP relay (`smtp-relay.gmail.com:587`, TLS required), allowed by the static IP in the Workspace admin console, with `SMTP_URL=smtp://smtp-relay.gmail.com:587?tls=required`. Switching is a one-line change in `.env` and a restart.
 
@@ -188,9 +189,9 @@ Leavo's `/readyz` returns 503 when the database is unreachable or a migration is
 - `LEAVO_METRICS_TOKEN`
 - `LEAVO_HOST`.
 
-The backup IAM keys are in `/opt/leavo/backup.env`, also mode 600. A copy of both files is kept in the company password manager. Neither file is committed anywhere.
+The server's AWS keys are in `/opt/leavo/backup.env`, also mode 600. A copy of both files is kept in the company password manager. Neither file is committed anywhere.
 
-**Rationale**: FR-011. Lightsail instances can't take an IAM role, so a long-lived access key is unavoidable. It's limited to write-only and rotated yearly (R13).
+**Rationale**: FR-011. Lightsail instances can't take an IAM role, so a long-lived access key is unavoidable. It's a second key of the operator's IAM user, not a write-only user (accepted deviation, spec FR-020), and is rotated yearly (R13).
 
 ## R13. Backups
 
@@ -208,7 +209,7 @@ The backup IAM keys are in `/opt/leavo/backup.env`, also mode 600. A copy of bot
 
 Object names include the running Leavo version, read with `docker compose exec -T leavo leavo --version`, so each copy states which version it must be restored onto (FR-019a).
 - **Bucket**: private, Block Public Access on, owner-enforced object ownership, SSE-S3, versioning off, lifecycle expiry after **35 days**. Cost is under $0.10 a month.
-- **IAM user `leavo-backup`**: can do:
+- **Server key**: Aktivolabs uses a second access key of the operator's IAM user (spec FR-020, accepted deviation). For other installers the deploy kit's recommended write-only user `leavo-backup` can do:
   - `s3:PutObject` on `arn:aws:s3:::<bucket>/leavo/*`
   - `ses:SendEmail` only with `ses:FromAddress` set to the Leavo sender
   - `cloudwatch:PutMetricData` only with `cloudwatch:namespace = Leavo/Backup`.
@@ -223,9 +224,9 @@ Object names include the running Leavo version, read with `docker compose exec -
   - delete the instance.
 
   The **snapshot route** (SC-006) is proven once before go-live: create an instance from the latest automatic snapshot, run `verify.sh --insecure` against it, and delete it within 8 hours.
-- **Snapshots (FR-018a)**: only the two IAM users in FR-010a can reach Lightsail. Snapshots are never exported to EC2, copied to another region or account, or shared.
+- **Snapshots (FR-018a)**: only the operator's IAM user (FR-010a) can reach Lightsail. Snapshots are never exported to EC2, copied to another region or account, or shared.
 
-**Rationale**: FR-018 to FR-022 and SC-006. Two independent copies: the snapshot sits with Lightsail, and the dump in S3 survives the loss of the instance. A write-only key means a compromised server can't delete or read backups.
+**Rationale**: FR-018 to FR-022 and SC-006. Two independent copies: the snapshot sits with Lightsail, and the dump in S3 survives the loss of the instance. With the kit's write-only key a compromised server couldn't delete or read backups; Aktivolabs accepts that its server key can (FR-020).
 
 **Alternatives considered**: Lightsail object storage (key permissions are coarser than IAM); snapshots only (lost along with the instance or account resource).
 
