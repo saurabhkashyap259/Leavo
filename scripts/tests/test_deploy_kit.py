@@ -183,3 +183,13 @@ def test_lightsail_install_keeps_swap_as_a_last_resort(repo_root):
 def test_secret_rotation_covers_the_registry_pull_token(repo_root):
     text = doc(repo_root, "secret-rotation.md")
     assert "read:packages" in text
+
+
+def test_kit_smoke_publishes_caddy_on_loopback_only(repo_root):
+    """CI runners can hold 443 on another loopback address (an outbound proxy on 127.0.0.2), which
+    blocks a 0.0.0.0 bind. The smoke overlay replaces Caddy's ports with 127.0.0.1 binds; the
+    production override keeps 80 and 443 on every address."""
+    path = repo_root / "scripts" / "ci" / "smoke.override.yml"
+    assert re.search(r"^  caddy:\n    ports: !override", path.read_text(), re.M), "use !override, or Compose appends"
+    smoke = yaml.load(path.read_text(), Loader=ComposeLoader)
+    assert smoke["services"]["caddy"]["ports"] == ["127.0.0.1:80:80", "127.0.0.1:443:443"]
