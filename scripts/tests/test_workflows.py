@@ -190,3 +190,15 @@ def test_rust_ci_refuses_a_stale_cargo_lock(repo_root):
         matching = [r for r in runs if r.startswith(command)]
         assert matching, f"no `{command}` step in the rust job"
         assert all("--locked" in r for r in matching), f"`{command}` must pass --locked"
+
+
+def test_kit_smoke_reports_what_holds_ports_80_and_443_first(repo_root):
+    """The kit smoke test publishes Caddy on the runner's 80 and 443. Some runners already have
+    one of them taken; a step before the smoke test must name the process and fail clearly."""
+    steps = load_yaml(repo_root / ".github" / "workflows" / "ci.yml")["jobs"]["deploy-kit"]["steps"]
+    runs = [s.get("run", "") for s in steps]
+    smoke = next(i for i, r in enumerate(runs) if "lightsail_kit_smoke.sh" in r)
+    check = [i for i, r in enumerate(runs) if "ss -" in r and ":80" in r and ":443" in r]
+    assert check, "no step checks ports 80 and 443 before the kit smoke test"
+    assert check[0] < smoke, "the port check must run before the kit smoke test"
+    assert "exit 1" in runs[check[0]], "a busy port must fail the step with a clear message"

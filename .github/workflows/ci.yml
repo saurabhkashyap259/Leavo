@@ -174,6 +174,20 @@ jobs:
           name: leavo-ci-image
           path: /tmp
       - run: docker load -i /tmp/leavo-ci.tar
+      # Some runners already have 80 or 443 taken, and Caddy then fails with "address already
+      # in use". Name the process, so the cause can be fixed instead of guessed.
+      - name: Ports 80 and 443 are free for the kit smoke test
+        run: |
+          busy="$(sudo ss -Htlnp '( sport = :80 or sport = :443 )')"
+          if [ -n "$busy" ]; then
+            echo "::error::port 80 or 443 is already in use on this runner, so Caddy can't start"
+            echo "$busy"
+            pids="$(grep -o 'pid=[0-9]*' <<<"$busy" | cut -d= -f2 | sort -u | paste -sd, -)"
+            [ -n "$pids" ] && ps -o pid,user,etime,args -p "$pids" || true
+            docker ps --format '{{.Names}} {{.Image}} {{.Ports}}'
+            exit 1
+          fi
+          echo "ports 80 and 443 are free"
       - run: scripts/ci/lightsail_kit_smoke.sh
         env:
           LEAVO_IMAGE: leavo:ci
