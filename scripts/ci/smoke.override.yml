@@ -1,5 +1,13 @@
 # Test-only overlay for scripts/ci/lightsail_kit_smoke.sh. It gives each run its own network
 # and a subnet unlikely to clash with a real Leavo install (whose network is leavo-net).
+# Caddy is published on 127.0.0.1 only: some CI runners hold 443 on 127.0.0.2 (an outbound
+# proxy), which blocks the production override's bind on every address.
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+
 networks:
   default:
     name: leavo-net-smoke-${SMOKE_ID:?set SMOKE_ID}

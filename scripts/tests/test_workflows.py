@@ -202,3 +202,46 @@ def test_kit_smoke_reports_what_holds_ports_80_and_443_first(repo_root):
     assert check, "no step checks ports 80 and 443 before the kit smoke test"
     assert check[0] < smoke, "the port check must run before the kit smoke test"
     assert "exit 1" in runs[check[0]], "a busy port must fail the step with a clear message"
+
+
+def _port_check_step(repo_root):
+    steps = load_yaml(repo_root / ".github" / "workflows" / "ci.yml")["jobs"]["deploy-kit"]["steps"]
+    return next(s["run"] for s in steps if "ss -" in s.get("run", "") and ":443" in s.get("run", ""))
+
+
+# Real `ss -Htlnp` lines. GitHub runners can run an outbound proxy on 127.0.0.2:443; the smoke
+# test publishes Caddy on 127.0.0.1 only, so that listener is harmless and must not fail the step.
+PROXY = 'LISTEN 0 4096 127.0.0.2:443 0.0.0.0:* users:(("outbound-proxy",pid=2165,fd=4))'
+
+
+@pytest.mark.parametrize(
+    ("listeners", "busy"),
+    [
+        ([], False),
+        ([PROXY], False),
+        (['LISTEN 0 511 0.0.0.0:443 0.0.0.0:* users:(("nginx",pid=10,fd=6))'], True),
+        (['LISTEN 0 511 127.0.0.1:80 0.0.0.0:* users:(("python3",pid=11,fd=3))'], True),
+        (['LISTEN 0 511 *:80 *:* users:(("apache2",pid=12,fd=4))'], True),
+        (['LISTEN 0 511 [::]:443 [::]:* users:(("caddy",pid=13,fd=7))'], True),
+        ([PROXY, 'LISTEN 0 511 0.0.0.0:80 0.0.0.0:* users:(("nginx",pid=10,fd=6))'], True),
+    ],
+)
+def test_port_check_fails_only_on_listeners_that_block_loopback(repo_root, tmp_path, listeners, busy):
+    """Run the workflow's port-check step with stubbed sudo/ss, ps and docker."""
+    import subprocess
+
+    out = tmp_path / "ss.out"
+    out.write_text("".join(f"{line}\n" for line in listeners))
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    stubs = {"sudo": f'[ "$1" = ss ] && cat "{out}"\n', "ps": "true\n", "docker": "true\n"}
+    for name, body in stubs.items():
+        (bin_dir / name).write_text("#!/usr/bin/env bash\n" + body)
+        (bin_dir / name).chmod(0o755)
+    result = subprocess.run(
+        ["bash", "-e", "-o", "pipefail", "-c", _port_check_step(repo_root)],
+        env={"PATH": f"{bin_dir}:/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+    )
+    assert (result.returncode != 0) == busy, result.stdout + result.stderr
