@@ -52,23 +52,23 @@ Every resource that supports tags carries `project=leavo`, and `env=prod` where 
 | Instance firewall | on `leavo-prod` | — | see [contracts/network-surface.md](contracts/network-surface.md) | $0 |
 | Automatic snapshots | `leavo-prod-auto-*` | ap-southeast-1 | daily, newest 7 kept | $0.50–2.00 |
 | S3 bucket | `aktivolabs-leavo-backups` (name to confirm; must be globally unique) | ap-southeast-1 | private; SSE-S3; owner-enforced; Block Public Access; 35-day expiry | < $0.10 |
-| IAM user | `leavo-backup` | global | `s3:PutObject` on `bucket/leavo/*`; `ses:SendEmail` limited to the Leavo sender; `cloudwatch:PutMetricData` limited to `Leavo/Backup`. No read or delete access | $0 |
+| Server access key | second access key of the operator's IAM user | global | used by `backup.sh` (S3 upload, failure email, `Leavo/Backup` metric) and, converted, as the SES SMTP password. Not write-only: accepted deviation, spec FR-020 | $0 |
 | SES identity | `aktivolabs.com` | ap-southeast-1 | Easy DKIM; custom MAIL FROM subdomain; production access | about $0.10 |
-| SES SMTP credentials | IAM user `leavo-ses-smtp` | global | `ses:SendRawEmail` only | $0 |
+| SES SMTP credentials | derived from the server access key | global | no separate IAM user | $0 |
 | Route 53 health check | `leavo-prod-readyz` | global | HTTP, static IP:80, `/readyz`, host `leavo.aktivolabs.com`, every 30 s, threshold 3 | $0–0.75 |
 | CloudWatch alarm | `leavo-prod-not-ready` | us-east-1 | `HealthCheckStatus < 1`, sends to the SNS topic | $0 (free tier) |
 | SNS topic | `leavo-alerts` | us-east-1 | email subscriptions: operator and budget holder (each must confirm); target of the Route 53 alarm | $0 |
 | SNS topic | `leavo-alerts-sg` | ap-southeast-1 | the same subscribers; target of the backup-missing alarm | $0 |
 | Custom metric | `Leavo/Backup › BackupSucceeded` | ap-southeast-1 | published by `backup.sh` after each successful run | $0 (free tier) |
 | CloudWatch alarm | `leavo-backup-missing` | ap-southeast-1 | no `BackupSucceeded` datapoint for 26 hours (missing data counts as breaching); notifies `leavo-alerts-sg` | $0 (free tier) |
-| IAM users | the operator and one backup admin | global | own logins with MFA; the only people with access to Leavo's resources (FR-010a) | $0 |
+| IAM user | the operator | global | own login with MFA; the only person with access to Leavo's resources (FR-010a; the backup admin has no AWS login) | $0 |
 | Lightsail alarms | `leavo-prod-cpu`, `leavo-prod-status` | ap-southeast-1 | CPU > 80% for 10 min; StatusCheckFailed ≥ 1 | $0 |
 | Budget | `leavo-monthly` | global | $20 a month on the **whole account, taxes included** (FR-016); alerts at forecast > $15, actual > $16, actual > $20. If the account is ever shared: filter on `project=leavo` with thresholds $13.75 / $14.65 / $18.35 | $0 |
 | Cost Anomaly Detection | default monitor | global | on | $0 |
 
 **Allowed** (FR-017): only the resources in this table, plus temporary restore-drill instances named `leavo-restore-YYYYMMDD`, deleted **within 8 hours** of creation. Anything else, such as a managed database, load balancer, CDN distribution, container service, block storage disk or second permanent instance, needs a new approval from the budget holder.
 
-**Snapshots** (FR-018a) are reachable only by the two IAM users above. They are never exported, copied to another region or account, or shared.
+**Snapshots** (FR-018a) are reachable only by the operator's IAM user above. They are never exported, copied to another region or account, or shared.
 
 ## 4. Server configuration (`/opt/leavo`)
 
@@ -89,7 +89,7 @@ Every resource that supports tags carries `project=leavo`, and `env=prod` where 
 | Copy | Location and key | Created | Kept | Who can read |
 |------|------------------|---------|------|--------------|
 | Instance snapshot | Lightsail, `leavo-prod-auto-<timestamp>` | daily at 18:00 UTC | newest 7 | AWS console admins |
-| Database dump | `s3://<bucket>/leavo/YYYY/MM/DD/leavo-db-YYYY-MM-DD[-label]-vX.Y.Z.dump` (`pg_dump -Fc`) | daily at 17:30 UTC; also before each upgrade (label `pre-upgrade`) | 35 days | AWS admins only (**not** `leavo-backup`) |
+| Database dump | `s3://<bucket>/leavo/YYYY/MM/DD/leavo-db-YYYY-MM-DD[-label]-vX.Y.Z.dump` (`pg_dump -Fc`) | daily at 17:30 UTC; also before each upgrade (label `pre-upgrade`) | 35 days | the operator (whose key is also on the server; FR-020) |
 | Uploads archive | `s3://<bucket>/leavo/YYYY/MM/DD/leavo-uploads-YYYY-MM-DD[-label]-vX.Y.Z.tgz` | with the dump | 35 days | as above |
 
 Dates in object keys are UTC. The `vX.Y.Z` suffix is the Leavo version that was running (FR-019a). A dump can only be restored onto **that same version** (`operate/backup-restore.md`), and then upgraded if needed.
@@ -99,7 +99,7 @@ Dates in object keys are UTC. The `vX.Y.Z` suffix is the Leavo version that was 
 | Role | Gets |
 |------|------|
 | Operator | Lightsail alarms, SNS readiness and backup-missing alerts, budget alerts, backup-failure emails; acts on budget alerts within 2 working days (FR-016a) |
-| Backup admin | the same AWS and password-manager access as the operator (FR-010a); covers when the operator is away |
+| Backup admin | the same password-manager and repository access as the operator, but no AWS login (FR-010a); covers when the operator is away |
 | Budget holder | budget alerts, SNS readiness alerts |
 | HR admin (Head of HR) | first Leavo admin; no infrastructure alerts |
 

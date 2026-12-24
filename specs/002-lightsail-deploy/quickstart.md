@@ -40,7 +40,7 @@ Values used: host `leavo.aktivolabs.com`, region `ap-southeast-1`, fork `aktivol
 
 ## B. AWS account, budget and email (User Stories 2 and 3)
 
-1. Sign in with your own IAM user and MFA, not root. Region: **Asia Pacific (Singapore)**.
+1. Sign in with the operator's IAM user and MFA, not root. Region: **Asia Pacific (Singapore)**.
 2. **Billing › Cost allocation tags**: activate `project`.
 3. **Budgets**: create `leavo-monthly`, a cost budget of $20 a month on the **whole account**, with no filter and **Taxes included** under the advanced options (FR-016). Alerts:
    - forecast > $15
@@ -54,7 +54,7 @@ Values used: host `leavo.aktivolabs.com`, region `ap-southeast-1`, fork `aktivol
 
    Give the IT admin the 3 DKIM CNAMEs, plus the MX and SPF records for the MAIL FROM subdomain. **Don't change the root SPF record.**
 5. **SES › Account dashboard › Request production access**: transactional email, about 25 internal recipients, sign-in codes and approval notices, bounces and complaints handled through SES.
-6. **SES › SMTP settings › Create SMTP credentials**, as IAM user `leavo-ses-smtp`. Save them to the password manager.
+6. **SMTP credentials**: don't use **Create SMTP credentials** (it makes a new IAM user). The SMTP user name is the server access key's ID (F.2), and the password is derived from its secret with AWS's documented SMTP-password conversion for ap-southeast-1. Save them to the password manager. Set `EMAIL_FROM=Leavo <team mailbox>`, the existing team mailbox, which receives bounces and replies.
 7. If production access hasn't arrived by deploy day, use the fallback:
    - a Google Workspace admin adds an SMTP relay rule that allows the static IP (from part C) and requires TLS
    - use `SMTP_URL=smtp://smtp-relay.gmail.com:587?tls=required`.
@@ -130,12 +130,12 @@ Values used: host `leavo.aktivolabs.com`, region `ap-southeast-1`, fork `aktivol
    - Block Public Access on, owner-enforced ownership, SSE-S3, versioning off
    - lifecycle rule: expire objects with prefix `leavo/` after **35 days**
    - tag `project=leavo`.
-2. **IAM**: create user `leavo-backup`, with no console access, and this inline policy:
+2. **Server key** (changed 2026-12-23; spec FR-020): Aktivolabs doesn't create `leavo-backup`. Use the operator's second access key, put it in `/opt/leavo/backup.env` (mode 600), save it in the password manager, and skip the rest of this step and step 4. For other installers, the write-only option is: create user `leavo-backup`, with no console access, and this inline policy:
    ```json
    {"Version":"2012-10-17","Statement":[
      {"Effect":"Allow","Action":"s3:PutObject","Resource":"arn:aws:s3:::aktivolabs-leavo-backups/leavo/*"},
      {"Effect":"Allow","Action":"ses:SendEmail","Resource":"*",
-      "Condition":{"StringEquals":{"ses:FromAddress":"leavo@aktivolabs.com"}}},
+      "Condition":{"StringEquals":{"ses:FromAddress":"<sender address>"}}},
      {"Effect":"Allow","Action":"cloudwatch:PutMetricData","Resource":"*",
       "Condition":{"StringEquals":{"cloudwatch:namespace":"Leavo/Backup"}}}]}
    ```
@@ -147,7 +147,7 @@ Values used: host `leavo.aktivolabs.com`, region `ap-southeast-1`, fork `aktivol
    - tag both `project=leavo`.
 
    After the first successful run the alarm goes to OK. To test it, disable the timer in a quiet week: the alert arrives about 26 hours after the last success. Then re-enable the timer.
-4. Check that the backup user can't read or delete: `aws s3 ls` and `aws s3 rm` with its keys both return **AccessDenied**.
+4. (Write-only user only.) Check that the backup user can't read or delete: `aws s3 ls` and `aws s3 rm` with its keys both return **AccessDenied**.
 5. Install and start the timer:
    ```bash
    cp leavo-backup.* /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now leavo-backup.timer

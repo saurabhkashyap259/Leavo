@@ -24,6 +24,11 @@ The code stays in its owner's personal, public repository. The company does not 
 
 ## Clarifications
 
+### Session 2026-12-23
+
+- Q: Which sender address does Leavo use? → A: The existing team mailbox at aktivolabs.com, shown as "Leavo". There is no separate Leavo mailbox, and the team mailbox receives bounce and complaint notices and any replies. The address is kept in the vault and on the server, not in this repository.
+- Q: Who holds AWS access, and which key does the server use? → A: One IAM user, the operator's, with MFA. No second IAM user, for a backup admin or for the server: a backup admin, if named, holds the vault and repository access but no AWS login. The server uses an access key of that same user for backups, its failure email and the backup metric, and its SMTP password is derived from that key. This is an accepted risk: someone who takes over the server can read and delete backups and snapshots, and change Leavo's AWS resources (see FR-020).
+
 ### Session 2026-12-21
 
 - Q: Must the company's repository be private? → A: Yes. A fork of a public repository can't be private, so the company runs a private copy (an ordinary repository with the same history) instead of a GitHub fork. Releases reach it by pushing upstream's `main` (fast-forward only) and the release tag. Its image is private, and the server pulls it with a read-only token.
@@ -209,7 +214,7 @@ Balances for one team are imported from Keka and checked by HR. That team uses L
   - Administrative remote access MUST go only through the provider's browser console, using the person's own AWS login with multi-factor authentication.
   - "Closed to the internet" for the remote-login port means it accepts connections only from the provider's browser-console address ranges, and appears filtered to any other address.
   - The database, the internal app port and metrics MUST NOT be publicly reachable.
-- **FR-010a**: At most two named people, the operator and one backup admin, MAY hold AWS access to Leavo's resources. Each uses their own login with multi-factor authentication. The account root user MUST NOT be used. Access MUST be removed on the day a holder leaves the role.
+- **FR-010a**: Only the operator's own IAM user holds AWS access to Leavo's resources, with multi-factor authentication (Clarifications 2026-12-23). The backup admin has no AWS login. The account root user MUST NOT be used. Access MUST be removed on the day a holder leaves the role.
 - **FR-010b**: The instance's emergency key MAY be used only when browser SSH is unavailable, and only by the operator or the backup admin. Each use MUST open the remote-login port to the user's own address only for that session, close it afterwards, and record the date, person and reason in the runbook.
 - **FR-011**: Secrets (database password, signing key, email credentials, backup credentials, emergency key) MUST be stored only on the server, readable only by its administrator, and in the company password manager. In the password manager they go in a Leavo production vault that only the operator and the backup admin can read. They MUST NOT be stored in either repository.
 - **FR-011a**: The email credentials and the backup credentials MUST be rotated every 12 months, and whenever a person with access leaves the role. The signing key and database password MUST be rotated if compromise is suspected. Rotating the signing key signs everyone out, so it isn't done on a schedule.
@@ -247,7 +252,7 @@ Balances for one team are imported from Keka and checked by HR. That team uses L
 - **FR-018a**: Snapshots hold the server's secrets, so they MUST be readable only by the people in FR-010a. They MUST NOT be exported, copied to another account or shared.
 - **FR-019**: Every night at 01:30 SGT, a copy of the database and of the uploaded files MUST be stored in a private storage location in the company's account, separate from the server. It is encrypted at rest with keys managed by AWS; no company-managed key is required. Copies MUST be deleted automatically after 35 days.
 - **FR-019a**: Each copy MUST record the Leavo version it was taken from, so it is restored onto that same version.
-- **FR-020**: The identity the server uses for backups MUST be able only to add copies. It MUST NOT be able to read or delete them.
+- **FR-020**: The identity the server uses for backups SHOULD be able only to add copies, and not read or delete them. **Accepted deviation (2026-12-23)**: Aktivolabs runs with one IAM user, so the server uses the operator's own access key, which can read and delete backups. The key is a second key of that user (never one that was shared in chat or email), lives only in `/opt/leavo/backup.env` (root, mode 600) and the vault, and is rotated under FR-011a. Other installers should keep the write-only user from the deploy kit's `iam-backup-policy.json`.
 - **FR-021**: A failed nightly copy MUST be reported to the operator the same day.
 - **FR-021a**: If no copy has succeeded for 26 hours, for any reason, the operator MUST be alerted, without depending on the server being able to send email.
 - **FR-022**: Before go-live, and then every quarter, the operator MUST rebuild Leavo from the copies on a temporary server. The operator confirms the data and sign-in as defined in User Story 4 scenario 4, and deletes that server within 8 hours of creating it. The drill's cost counts toward the $20 cap.
@@ -318,7 +323,7 @@ Balances for one team are imported from Keka and checked by HR. That team uses L
 - **Backup retention**: 35 days is assumed to fit the company's data-protection obligations (for example, Singapore's PDPA). HR or legal confirm this before go-live. The retention is the shortest period that still allows a month-old problem to be recovered.
 - **Private build image**: the company's build image is private, because the company copy is private. The server pulls it with a read-only token (`read:packages` only), held in the vault and rotated before it expires.
 - **Readiness endpoint over plain HTTP**: it is public and returns only "ready" or "not ready", with no version, data or error detail. This is accepted so the health check stays free.
-- **Backup admin**: one named person besides the operator holds AWS and password-manager access (FR-010a), and is named in the runbook.
+- **Backup admin**: one named person besides the operator holds password-manager and repository access, but no AWS login (FR-010a), and is named in the runbook.
 - **Visibility**: the company fork is a **private copy**, not a GitHub fork, because a fork of a public repository can't be private (decided 2026-12-21). Nothing secret or company-specific is committed to it all the same. Keyless signatures still go to Sigstore's public log, which names the repository.
 - **MIT copyright line**: names the repository owner ("Saurabh Kashyap"). The owner confirms this before the licence change is merged.
 - **Release fix**: the release fix and licence changes follow the project's test-first practice. Release and fork behaviour is verified with dry runs and a test tag before the real release.
