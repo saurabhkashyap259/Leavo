@@ -256,11 +256,15 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   - if not, configure the Google Workspace relay (`smtp-relay.gmail.com:587`, restricted by the static IP), sending from the team mailbox.
 
   Record which path is live in task-002 Notes.
+
+  **Outcome (2026-12-24), QA, still open:** SES is live in the sandbox. The SMTP password is derived from a new second access key of the operator's IAM user, created for the server; the key is in `/opt/leavo/backup.env` and its derived credentials in `.env`, both root-only, and both still to be copied into the vault (T005). A test message through `email-smtp.ap-southeast-1.amazonaws.com:465` was accepted. In the sandbox SES delivers to any address on a verified domain, so every aktivolabs.com address gets mail (200 a day, 1 a second); outside addresses don't. Production access is still under review; once granted, nothing on the server changes.
 - [ ] T040 [US2] **Deploy** (quickstart D; FR-008, FR-009):
   - put `docker-compose.yml`, the kit from the release and `.env` into `/opt/leavo` (`.env` mode 600, owned by root)
   - set `LEAVO_IMAGE=ghcr.io/aktivolabs/leavo:<exact version>`, `LEAVO_BASE_URL=https://leavo.aktivolabs.com`, `EMAIL_FROM=Leavo <team mailbox>` (the address is in the vault) and the remaining keys from contracts/server-env.md, with secrets generated on the server and copied to the vault
   - run `docker compose up -d`; `leavo serve` applies migrations on start (constitution IX), so wait for `/readyz` to say `ready`
   - `./verify.sh` prints 7 × PASS.
+
+  **Outcome (2026-12-24), QA deploy, still open:** the v0.1.3 kit and `.env` are in `/opt/leavo` (`.env` mode 600, root), installed over SSH with a short-lived key and port 22 opened to one IP for the session, then closed again (checked). For QA, `LEAVO_IMAGE` is the public upstream `ghcr.io/saurabhkashyap259/leavo:0.1.3`, the same code as the company build; switch to `ghcr.io/aktivolabs/leavo:<version>` once T024's pull token exists. Secrets were generated for the deploy and are only on the server until the vault exists. `verify.sh` printed 7 × PASS; from outside, `/readyz` answers 200 with a valid Let's Encrypt certificate and `/metrics` returns 404. Still to do: the company image, the vault copy, and T041's full `nmap` scan. No backups run yet (US4), so QA data is disposable.
 - [ ] T041 [US2] **Outside checks** (SC-007): from a laptop on a non-AWS network, run `nmap -Pn -p- <static IP>`. Only 80 and 443 are open, 22 is filtered, and nothing else answers. Check `https://leavo.aktivolabs.com/metrics` returns 404 and the certificate is valid. Record the output in task-002 Notes.
 - [ ] T042 [US2] **First-time setup** (FR-027; quickstart D):
   - run `docker compose exec leavo leavo setup-token` and give the token to the HR admin, who completes the wizard: organisation Aktivolabs, domain `aktivolabs.com`, time zone Asia/Singapore, the Head of HR as first admin, and HR's confirmed policies and holidays
@@ -370,6 +374,8 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
 
   **Outcome (2026-12-21):** the backup code merged in PR #2 with the kit, so it ships in the same releases and tags as T035.
 - [ ] T057 [US4] **Snapshots** (FR-018, FR-018a): turn on automatic snapshots for `leavo-prod` at **18:00 UTC** (02:00 SGT); Lightsail keeps 7. Confirm that only the operator's IAM user from T004 has Lightsail access. Write "never export, copy or share snapshots" in the runbook.
+
+  **Outcome (2026-12-24), still open:** automatic snapshots are on for `leavo-prod` at 18:00 UTC. Still to do: confirm IAM access (T004) and the runbook line (T090).
 - [ ] T058 [US4] **S3** (quickstart F.1; FR-019): create `aktivolabs-leavo-backups` in ap-southeast-1 with Block Public Access on, owner-enforced ownership, SSE-S3 default encryption and versioning off. Add a lifecycle rule to expire `leavo/` after **35 days** (needs the PDPA confirmation from T007). Tag `project=leavo`.
 - [ ] T059 [US4] **Server key** (quickstart F.2; FR-020): **changed 2026-12-23**, no `leavo-backup` user. Put the operator's second access key from T004 in `/opt/leavo/backup.env` (mode 600, root) and save it in the vault. Mark its rotation date as 12 months ahead (FR-011a). This key can read and delete backups and snapshots; that's the accepted deviation in spec FR-020.
 - [ ] T060 [US4] On the server, run `./backup.sh --dry-run`, then `./backup.sh`. Both objects appear under `leavo/YYYY/MM/DD/` with the `-vX.Y.Z` suffix. The AccessDenied check from quickstart F.4 doesn't apply, because the server key isn't write-only (FR-020); instead confirm the dump's object is SSE-S3 encrypted (quickstart F.3).
