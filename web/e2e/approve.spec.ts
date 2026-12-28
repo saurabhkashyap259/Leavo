@@ -107,9 +107,10 @@ test('approve from the email link', async ({ browser }) => {
   expect(fyi.Attachments.map((a) => a.FileName)).toEqual(['leave.ics'])
   expect(fyi.Text).not.toContain('Casual')
 
-  const card = (await (await raviPage.request.get('/api/v1/me/balances')).json()).find(
-    (b: { leave_type: { code: string } }) => b.leave_type.code === 'CL',
-  )
+  // The leave is a week ahead, so near New Year it falls in next year: read that year's card.
+  const card = (
+    await (await raviPage.request.get(`/api/v1/me/balances?year=${day.slice(0, 4)}`)).json()
+  ).find((b: { leave_type: { code: string } }) => b.leave_type.code === 'CL')
   expect([card.taken, card.pending, card.available]).toEqual([1, 0, 11])
 
   // The admin's late decision with the old version is refused, naming who decided.
