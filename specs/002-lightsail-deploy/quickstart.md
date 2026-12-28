@@ -42,12 +42,12 @@ Values used: host `leavo.aktivolabs.com`, region `ap-southeast-1`, fork `aktivol
 
 1. Sign in with the operator's IAM user and MFA, not root. Region: **Asia Pacific (Singapore)**.
 2. **Billing › Cost allocation tags**: activate `project`.
-3. **Budgets**: create `leavo-monthly`, a cost budget of $20 a month on the **whole account**, with no filter and **Taxes included** under the advanced options (FR-016). Alerts:
-   - forecast > $15
-   - actual > $16
-   - actual > $20.
+3. **Budgets**: create `leavo-monthly`, a cost budget of $20 a month **filtered on the tag `project=leavo`**, with **Taxes included** under the advanced options (FR-016). Alerts:
+   - forecast > $13.75
+   - actual > $14.65
+   - actual > $18.35.
 
-   Recipients: the operator and the budget holder. Turn on Cost Anomaly Detection. If the account is ever shared with other work, change the budget to filter on `project=leavo`, with alerts at $13.75, $14.65 and $18.35.
+   Recipients: the operator and the budget holder. The thresholds leave room for tax and SES usage, which carry no tags. On an account that runs only Leavo you can instead budget the whole account, with alerts at $15, $16 and $20, and turn on Cost Anomaly Detection.
 4. **SES › Identities › Create identity**, domain `aktivolabs.com`:
    - Easy DKIM, RSA 2048
    - custom MAIL FROM domain `ses-bounce.aktivolabs.com`.
@@ -128,9 +128,10 @@ Values used: host `leavo.aktivolabs.com`, region `ap-southeast-1`, fork `aktivol
 
 1. **S3**, ap-southeast-1: create the bucket `aktivolabs-leavo-backups`:
    - Block Public Access on, owner-enforced ownership, SSE-S3, versioning off
-   - lifecycle rule: expire objects with prefix `leavo/` after **35 days**
+   - lifecycle rule: expire objects with prefix `leavo/` after **35 days**. If versioning is on, also delete noncurrent versions after 7 days and remove expired delete markers, or expired copies are kept forever
+   - bucket policy: deny `s3:DeleteObject`, `s3:DeleteObjectVersion` and `s3:DeleteBucket` to every principal. Lifecycle rules still work
    - tag `project=leavo`.
-2. **Server key** (changed 2026-12-23; spec FR-020): Aktivolabs doesn't create `leavo-backup`. Use the operator's second access key, put it in `/opt/leavo/backup.env` (mode 600), save it in the password manager, and skip the rest of this step and step 4. For other installers, the write-only option is: create user `leavo-backup`, with no console access, and this inline policy:
+2. **Server key** (spec FR-020): create user `leavo-backup`, with no console access, and this inline policy. If Leavo's SMTP password is derived from this key (B.6), also allow `ses:SendRawEmail` under the same condition:
    ```json
    {"Version":"2012-10-17","Statement":[
      {"Effect":"Allow","Action":"s3:PutObject","Resource":"arn:aws:s3:::aktivolabs-leavo-backups/leavo/*"},
@@ -147,7 +148,7 @@ Values used: host `leavo.aktivolabs.com`, region `ap-southeast-1`, fork `aktivol
    - tag both `project=leavo`.
 
    After the first successful run the alarm goes to OK. To test it, disable the timer in a quiet week: the alert arrives about 26 hours after the last success. Then re-enable the timer.
-4. (Write-only user only.) Check that the backup user can't read or delete: `aws s3 ls` and `aws s3 rm` with its keys both return **AccessDenied**.
+4. Check that the backup user can't read or delete: `aws s3 ls` and `aws s3 rm` with its keys both return **AccessDenied**.
 5. Install and start the timer:
    ```bash
    cp leavo-backup.* /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now leavo-backup.timer

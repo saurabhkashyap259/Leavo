@@ -172,7 +172,7 @@ Leavo's `/readyz` returns 503 when the database is unreachable or a migration is
 - **No change to the root SPF record.** DMARC passes through DKIM alignment, and bounces are handled on the subdomain. Google Workspace delivery is untouched (FR-014a).
 - Request production access before the pilot (FR-014).
 - `SMTP_URL=smtps://<smtp-user>:<smtp-pass>@email-smtp.ap-southeast-1.amazonaws.com:465`, `EMAIL_FROM=Leavo <team mailbox>`: the existing team mailbox at aktivolabs.com, which receives bounces, complaints and replies (Clarifications 2026-12-23). The address is in the vault, not here.
-- SMTP credentials: derived from the operator's server access key with AWS's documented SMTP-password conversion for ap-southeast-1, rather than from a separate SMTP IAM user.
+- SMTP credentials: derived from the server's `leavo-backup` access key with AWS's documented SMTP-password conversion for ap-southeast-1, rather than from a separate SMTP IAM user.
 
 **Fallback (FR-014b)**: the Google Workspace SMTP relay (`smtp-relay.gmail.com:587`, TLS required), allowed by the static IP in the Workspace admin console, with `SMTP_URL=smtp://smtp-relay.gmail.com:587?tls=required`. Switching is a one-line change in `.env` and a restart.
 
@@ -191,7 +191,7 @@ Leavo's `/readyz` returns 503 when the database is unreachable or a migration is
 
 The server's AWS keys are in `/opt/leavo/backup.env`, also mode 600. A copy of both files is kept in the company password manager. Neither file is committed anywhere.
 
-**Rationale**: FR-011. Lightsail instances can't take an IAM role, so a long-lived access key is unavoidable. It's a second key of the operator's IAM user, not a write-only user (accepted deviation, spec FR-020), and is rotated yearly (R13).
+**Rationale**: FR-011. Lightsail instances can't take an IAM role, so a long-lived access key is unavoidable. It belongs to the write-only user `leavo-backup` (spec FR-020) and is rotated yearly (R13).
 
 ## R13. Backups
 
@@ -208,10 +208,10 @@ The server's AWS keys are in `/opt/leavo/backup.env`, also mode 600. A copy of b
 `backup.sh` sets `AWS_CLI_IMAGE="${AWS_CLI_IMAGE:-amazon/aws-cli:<exact version>}"` on a line after a `# renovate: datasource=docker depName=amazon/aws-cli` comment. A `customManagers` regex rule in `renovate.json` keeps that pin current, as the constitution's "Additional constraints" require. `backup.env` only overrides it when the operator needs to. Caddy's pin in `deploy/lightsail/docker-compose.override.yml` is already picked up by Renovate's built-in `docker-compose` manager.
 
 Object names include the running Leavo version, read with `docker compose exec -T leavo leavo --version`, so each copy states which version it must be restored onto (FR-019a).
-- **Bucket**: private, Block Public Access on, owner-enforced object ownership, SSE-S3, versioning off, lifecycle expiry after **35 days**. Cost is under $0.10 a month.
-- **Server key**: Aktivolabs uses a second access key of the operator's IAM user (spec FR-020, accepted deviation). For other installers the deploy kit's recommended write-only user `leavo-backup` can do:
+- **Bucket**: private, Block Public Access on, owner-enforced object ownership, SSE-S3, lifecycle expiry after **35 days**, and a bucket policy that denies deletes to everyone. Aktivolabs' AWS admin created it with versioning on, which can't be turned off again, so two more lifecycle rules delete noncurrent versions after 7 days and remove expired delete markers. Cost is under $0.10 a month.
+- **Server key** (changed 2026-12-28): the write-only user `leavo-backup` (spec FR-020; the deploy kit's `iam-backup-policy.json`) can do:
   - `s3:PutObject` on `arn:aws:s3:::<bucket>/leavo/*`
-  - `ses:SendEmail` only with `ses:FromAddress` set to the Leavo sender
+  - `ses:SendEmail` only with `ses:FromAddress` set to the Leavo sender; Aktivolabs also derives Leavo's SMTP password from this key, so it adds `ses:SendRawEmail` under the same condition
   - `cloudwatch:PutMetricData` only with `cloudwatch:namespace = Leavo/Backup`.
 
   No List, Get or Delete permissions (FR-020).
@@ -226,7 +226,7 @@ Object names include the running Leavo version, read with `docker compose exec -
   The **snapshot route** (SC-006) is proven once before go-live: create an instance from the latest automatic snapshot, run `verify.sh --insecure` against it, and delete it within 8 hours.
 - **Snapshots (FR-018a)**: only the operator's IAM user (FR-010a) can reach Lightsail. Snapshots are never exported to EC2, copied to another region or account, or shared.
 
-**Rationale**: FR-018 to FR-022 and SC-006. Two independent copies: the snapshot sits with Lightsail, and the dump in S3 survives the loss of the instance. With the kit's write-only key a compromised server couldn't delete or read backups; Aktivolabs accepts that its server key can (FR-020).
+**Rationale**: FR-018 to FR-022 and SC-006. Two independent copies: the snapshot sits with Lightsail, and the dump in S3 survives the loss of the instance. With the write-only key a compromised server can't read or delete backups (FR-020). It could overwrite one, but the bucket is versioned, so the previous copy stays recoverable for 7 days.
 
 **Alternatives considered**: Lightsail object storage (key permissions are coarser than IAM); snapshots only (lost along with the instance or account resource).
 
@@ -246,11 +246,10 @@ Object names include the running Leavo version, read with `docker compose exec -
 
 **Decision**:
 - **Activate the `project` cost allocation tag** and tag every resource that supports tags `project=leavo`: the Lightsail instance, static IP and snapshots, the S3 bucket, the SNS topic, the Route 53 health check and the CloudWatch alarm.
-- **AWS Budgets** (FR-016): the cost budget `leavo-monthly`, **$20 a month, on the whole account, with taxes included** (the default "Taxes" option on). Alerts at forecast > $15, actual > $16 and actual > $20, to the operator and the budget holder.
-  - **Why the whole account**: tax line items and SES sending usage carry no tags. A budget filtered on `project=leavo` would miss them, so its "actual > $20" alert would fire only at about $21.80 on the invoice, after the cap is already broken. The account runs only Leavo (spec Assumptions), so the whole account *is* Leavo's cost.
-  - **If the account is ever shared**: switch to a budget filtered on `project=leavo` with the thresholds divided by 1.09: forecast > $13.75, actual > $14.65 and actual > $18.35.
-  - The `project=leavo` tag is still activated for cost allocation and used in Cost Explorer to see Leavo's share by service.
-- **Cost Anomaly Detection**: on, free.
+- **AWS Budgets** (FR-016): the cost budget `leavo-monthly`, **$20 a month, filtered on `project=leavo`, with taxes included** (the default "Taxes" option on). Alerts at forecast > $13.75, actual > $14.65 and actual > $18.35, to the operator and the budget holder.
+  - **Why the tag filter** (changed 2026-12-28): the account is the company's main account, so a whole-account budget would measure all of its work. Tax line items and SES sending usage carry no tags, so the thresholds are the $15, $16 and $20 marks divided by 1.09 to leave room for them.
+  - The AWS admin activates the `project` cost allocation tag. It applies only to usage after activation and can take up to 24 hours to appear in Budgets.
+- **Cost Anomaly Detection**: not used. On a shared account its monitor would watch all of the company's spend, not Leavo's.
 
 **Expected monthly cost**:
 
