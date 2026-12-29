@@ -9,7 +9,7 @@ The full guide is [Install on AWS Lightsail](../../docs/book/src/install/lightsa
 |------|--------------|
 | `docker-compose.override.yml` | Adds Caddy on ports 80 and 443, stops publishing Leavo's port 8080, and puts every service on one network (`leavo-net`, `172.30.0.0/24`) |
 | `Caddyfile` | HTTPS for `LEAVO_HOST`; `/metrics` returns 404; plain HTTP serves only `/readyz` and redirects everything else; no access log |
-| `verify.sh` | Seven checks to run after every deploy or upgrade |
+| `verify.sh` | Eight checks to run after every deploy or upgrade |
 | `backup.sh` | Database dump and uploads archive to S3, named with the date and Leavo version; a success metric; a failure email |
 | `leavo-backup.service`, `leavo-backup.timer` | Run `backup.sh` every night at 17:30 UTC |
 | `iam-backup-policy.json` | The backup user's policy: write backups, send the failure email, publish the metric, nothing else |

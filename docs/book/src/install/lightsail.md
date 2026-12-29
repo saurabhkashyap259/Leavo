@@ -107,8 +107,8 @@ docker compose up -d
 ./verify.sh
 ```
 
-`verify.sh` checks HTTPS readiness, the certificate, the HTTP redirect, readiness by IP,
-that `/metrics` is hidden, that only Caddy publishes ports, and the running version. Every line
+`verify.sh` checks HTTPS readiness, the certificate, the HTTP redirect, readiness over plain
+HTTP by IP and by host name, that `/metrics` is hidden, that only Caddy publishes ports, and the running version. Every line
 should say `PASS`. From your own computer, `nmap -Pn -p- <static IP>` should show only 80 and 443
 open.
 

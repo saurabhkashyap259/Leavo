@@ -13,11 +13,21 @@
 
 # Plain HTTP, by name or by IP: only the readiness check (for the external health check);
 # everything else is redirected to HTTPS. ACME HTTP challenges are handled by Caddy itself.
-http://{$LEAVO_HOST}, http:// {
+# The named host needs its own block: in a shared `http://{$LEAVO_HOST}, http://` block Caddy
+# drops the host name, then adds its automatic HTTPS redirect for it, which also catches /readyz.
+(plain_http) {
 	handle /readyz {
 		reverse_proxy leavo:8080
 	}
 	handle {
 		redir https://{$LEAVO_HOST}{uri} 308
 	}
+}
+
+http://{$LEAVO_HOST} {
+	import plain_http
+}
+
+http:// {
+	import plain_http
 }

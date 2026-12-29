@@ -28,6 +28,7 @@ done
 case "$url" in
   https://*/readyz) code="${STUB_READY_CODE:-200}"; body="${STUB_READY_BODY:-ready}" ;;
   https://*/metrics) code="${STUB_METRICS_CODE:-404}"; body="" ;;
+  http://leavo.example.test/readyz) code="${STUB_HOST_READY_CODE:-200}"; body="ready" ;;
   http://*/readyz) code="${STUB_IP_READY_CODE:-200}"; body="ready" ;;
   http://*/) code="${STUB_REDIRECT_CODE:-308}"; body="" ;;
   *) code=000 ;;
@@ -88,7 +89,9 @@ def run(env_dir, repo_root, *args, **stub):
     )
 
 
-CHECKS = ["readyz", "certificate", "redirect", "ip-readyz", "metrics", "ports", "version"]
+CHECKS = [
+    "readyz", "certificate", "redirect", "ip-readyz", "host-readyz", "metrics", "ports", "version",
+]
 
 
 def test_all_checks_pass(env_dir, repo_root):
@@ -112,6 +115,18 @@ def test_not_ready_fails(env_dir, repo_root):
 def test_wrong_redirect_fails(env_dir, repo_root):
     r = run(env_dir, repo_root, STUB_REDIRECT_URL="https://elsewhere.test/")
     assert r.returncode != 0 and "FAIL redirect:" in r.stdout
+
+
+def test_ip_readyz_redirected_fails(env_dir, repo_root):
+    r = run(env_dir, repo_root, STUB_IP_READY_CODE=308)
+    assert r.returncode != 0 and "FAIL ip-readyz:" in r.stdout
+
+
+def test_host_readyz_redirected_fails(env_dir, repo_root):
+    # A health check that sends the host name must get "ready" over plain HTTP, not a redirect.
+    r = run(env_dir, repo_root, STUB_HOST_READY_CODE=308)
+    assert r.returncode != 0 and "FAIL host-readyz:" in r.stdout
+    assert "PASS ip-readyz" in r.stdout
 
 
 def test_published_app_port_fails(env_dir, repo_root):

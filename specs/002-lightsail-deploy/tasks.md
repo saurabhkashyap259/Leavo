@@ -263,11 +263,13 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   **Outcome (2026-12-24), QA, still open:** SES is live in the sandbox. The SMTP password is derived from a new second access key of the operator's IAM user, created for the server; the key is in `/opt/leavo/backup.env` and its derived credentials in `.env`, both root-only, and both still to be copied into the vault (T005). A test message through `email-smtp.ap-southeast-1.amazonaws.com:465` was accepted. In the sandbox SES delivers to any address on a verified domain, so every aktivolabs.com address gets mail (200 a day, 1 a second); outside addresses don't. Production access is still under review; once granted, nothing on the server changes.
 
   **Update (2026-12-28):** the SMTP password is now derived from the `leavo-backup` key (T059), and an SMTP login with it succeeded.
+
+  **Update (2026-12-29):** AWS granted SES production access in ap-southeast-1 (50,000 messages a day, 14 a second) and moved the account out of the sandbox. Leavo already sends through SES there, so nothing on the server changed. Bounces and complaints go by default to the sender address, the team mailbox. Still to do: the DKIM and SPF check on a real message (T042).
 - [ ] T040 [US2] **Deploy** (quickstart D; FR-008, FR-009):
   - put `docker-compose.yml`, the kit from the release and `.env` into `/opt/leavo` (`.env` mode 600, owned by root)
   - set `LEAVO_IMAGE=ghcr.io/aktivolabs/leavo:<exact version>`, `LEAVO_BASE_URL=https://leavo.aktivolabs.com`, `EMAIL_FROM=Leavo <team mailbox>` (the address is in the vault) and the remaining keys from contracts/server-env.md, with secrets generated on the server and copied to the vault
   - run `docker compose up -d`; `leavo serve` applies migrations on start (constitution IX), so wait for `/readyz` to say `ready`
-  - `./verify.sh` prints 7 × PASS.
+  - `./verify.sh` prints 8 × PASS.
 
   **Outcome (2026-12-24), QA deploy, still open:** the v0.1.3 kit and `.env` are in `/opt/leavo` (`.env` mode 600, root), installed over SSH with a short-lived key and port 22 opened to one IP for the session, then closed again (checked). For QA, `LEAVO_IMAGE` is the public upstream `ghcr.io/saurabhkashyap259/leavo:0.1.3`, the same code as the company build; switch to `ghcr.io/aktivolabs/leavo:<version>` once T024's pull token exists. Secrets were generated for the deploy and are only on the server until the vault exists. `verify.sh` printed 7 × PASS; from outside, `/readyz` answers 200 with a valid Let's Encrypt certificate and `/metrics` returns 404. Still to do: the company image, the vault copy, and T041's full `nmap` scan. No backups run yet (US4), so QA data is disposable.
 - [ ] T041 [US2] **Outside checks** (SC-007): from a laptop on a non-AWS network, run `nmap -Pn -p- <static IP>`. Only 80 and 443 are open, 22 is filtered, and nothing else answers. Check `https://leavo.aktivolabs.com/metrics` returns 404 and the certificate is valid. Record the output in task-002 Notes.
@@ -448,12 +450,21 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
 ### Implementation for User Story 5
 
 - [ ] T068 [P] [US5] **Lightsail alarms** (FR-023): on `leavo-prod`, add CPUUtilization > 80% for 10 minutes and StatusCheckFailed ≥ 1, with email notification to the operator, and confirm the contact.
+
+  **Outcome (2026-12-29), still open:** `leavo-prod-cpu-high` (CPUUtilization > 80, 2 of 2 five-minute periods) and `leavo-prod-status-check` (StatusCheckFailed ≥ 1, one five-minute period) exist, emailing on ALARM and OK; missing data isn't breaching. Lightsail alarms can't be tagged. The team mailbox is the Lightsail email contact in ap-southeast-1, pending verification. Still to do: verify the contact, then the simulations (T070).
 - [ ] T069 [P] [US5] **Readiness** (FR-024; quickstart E):
   - SNS topic `leavo-alerts` in us-east-1, with the operator and the budget holder confirmed
   - Route 53 health check `leavo-prod-readyz`: endpoint by IP (static IP), HTTP, port 80, path `/readyz`, host name `leavo.aktivolabs.com`, every 30 s, threshold 3, no optional features, tagged `project=leavo`
   - a CloudWatch alarm on its `HealthCheckStatus` notifying `leavo-alerts`.
 
   Check in Billing after a day that the health check is billed at most $0.75.
+
+  **Outcome (2026-12-29), still open:**
+  - `leavo-alerts` exists in us-east-1, tagged `project=leavo`, with the team mailbox subscribed, pending confirmation.
+  - `leavo-prod-readyz` checks `http://<static IP>/readyz` every 30 s with threshold 3, tagged `project=leavo`. All 15 checkers saw 200.
+  - `leavo-prod-readyz-down` alarms on `HealthCheckStatus` below 1 for one minute (missing data breaching), on ALARM and OK. It's OK.
+  - **Changed:** the health check sends no host name. With the host name, the kit's Caddyfile answered `http://HOST/readyz` with a redirect to HTTPS, against contracts/network-surface.md. The kit is fixed and `verify.sh` now checks it (`host-readyz`). Requests by IP were never affected, so the health check can stay as it is.
+  - Still to do: confirm the subscription, add the budget holder, check the bill after a day, and the simulations (T070).
 - [ ] T070 [US5] Run the simulations from T067 after 20:00 SGT, with notice per FR-030. Every alarm and OK email arrives. Record the times in the runbook.
 
 **Checkpoint**: US5 is complete.

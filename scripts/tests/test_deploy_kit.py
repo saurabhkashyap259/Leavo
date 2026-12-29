@@ -89,10 +89,17 @@ def test_caddyfile_routes(caddyfile):
     assert "{$LEAVO_HOST} {" in caddyfile
     assert "reverse_proxy leavo:8080" in caddyfile
     assert re.search(r"respond /metrics\*? 404", caddyfile)
-    assert "http://{$LEAVO_HOST}, http:// {" in caddyfile
-    http_block = caddyfile.split("http://{$LEAVO_HOST}, http:// {", 1)[1]
-    assert re.search(r"handle /readyz \{\s*reverse_proxy leavo:8080", http_block)
-    assert "redir https://{$LEAVO_HOST}{uri} 308" in http_block
+    # Plain HTTP: the named host and the bare IP each get their own block sharing one snippet. A
+    # combined `http://{$LEAVO_HOST}, http://` block loses the host name, and Caddy's automatic
+    # HTTPS redirect then answers http://HOST/readyz with a 308.
+    directives = re.sub(r"(?m)^\s*#.*$", "", caddyfile)
+    assert not re.search(r"http://\{\$LEAVO_HOST\}\s*,", directives)
+    snippet = caddyfile.split("(plain_http) {", 1)[1].split("\n}\n", 1)[0]
+    assert re.search(r"handle /readyz \{\s*reverse_proxy leavo:8080", snippet)
+    assert "redir https://{$LEAVO_HOST}{uri} 308" in snippet
+    for site in ("http://{$LEAVO_HOST} {", "http:// {"):
+        block = caddyfile.split(site, 1)[1].split("\n}\n", 1)[0]
+        assert "import plain_http" in block, site
     assert "email {$ACME_EMAIL}" in caddyfile
 
 
