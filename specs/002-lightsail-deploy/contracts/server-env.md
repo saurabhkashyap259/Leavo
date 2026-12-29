@@ -34,11 +34,11 @@ Read only by `backup.sh`.
 | `BACKUP_BUCKET` | `aktivolabs-leavo-backups` | |
 | `BACKUP_PREFIX` | `leavo` | Object keys `<prefix>/YYYY/MM/DD/…` |
 | `AWS_REGION` | `ap-southeast-1` | |
-| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | `<server access key>` | Second key of the operator's IAM user (not write-only; spec FR-020); rotated yearly |
-| `ALERT_FROM` | `<team mailbox>` | The same address as `EMAIL_FROM`; with the kit's write-only user it must match the `ses:FromAddress` condition |
+| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | `<server access key>` | Key of the write-only user `leavo-backup` (spec FR-020); rotated yearly |
+| `ALERT_FROM` | `<team mailbox>` | The same address as `EMAIL_FROM`; must match the `ses:FromAddress` condition |
 | `ALERT_TO` | `<operator email>[,<second email>]` | Backup-failure recipients |
 | `AWS_CLI_IMAGE` | *(optional)* | Overrides the pinned default in `backup.sh`, which Renovate keeps current (R13). Leave unset normally. |
-| `METRIC_NAMESPACE` | `Leavo/Backup` | With the kit's write-only user, must match the `cloudwatch:namespace` condition |
+| `METRIC_NAMESPACE` | `Leavo/Backup` | Must match the `cloudwatch:namespace` condition |
 
 ## `backup.sh`: command-line contract
 

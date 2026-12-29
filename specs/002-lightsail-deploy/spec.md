@@ -24,10 +24,15 @@ The code stays in its owner's personal, public repository. The company does not 
 
 ## Clarifications
 
+### Session 2026-12-28
+
+- Q: Which key does the server use? → A: Its own IAM user, `leavo-backup`, with no console access, created by the AWS admin. It can only upload backups under `leavo/`, send email from the Leavo sender and publish the `Leavo/Backup` metric, and Leavo's SMTP password is derived from its key. This replaces the 2026-12-23 answer for the server key: the account turned out to be the company's main account, which also holds client data, so the server must not carry a key of the operator's user (FR-020). The operator's user stays the only human AWS login.
+- Q: Is the AWS account used only for Leavo? → A: No, it's the company's main account. The budget is therefore filtered on `project=leavo` (FR-016), and the backup bucket denies deletes to everyone, so only its lifecycle rules remove copies (FR-020).
+
 ### Session 2026-12-23
 
 - Q: Which sender address does Leavo use? → A: The existing team mailbox at aktivolabs.com, shown as "Leavo". There is no separate Leavo mailbox, and the team mailbox receives bounce and complaint notices and any replies. The address is kept in the vault and on the server, not in this repository.
-- Q: Who holds AWS access, and which key does the server use? → A: One IAM user, the operator's, with MFA. No second IAM user, for a backup admin or for the server: a backup admin, if named, holds the vault and repository access but no AWS login. The server uses an access key of that same user for backups, its failure email and the backup metric, and its SMTP password is derived from that key. This is an accepted risk: someone who takes over the server can read and delete backups and snapshots, and change Leavo's AWS resources (see FR-020).
+- Q: Who holds AWS access, and which key does the server use? → A: One IAM user, the operator's, with MFA. No second IAM user for a backup admin: a backup admin, if named, holds the vault and repository access but no AWS login. ~~No second IAM user for the server either: it uses an access key of the operator's user, and its SMTP password is derived from that key, as an accepted risk (see FR-020).~~ Superseded 2026-12-28: the server has its own write-only user.
 
 ### Session 2026-12-21
 
@@ -214,7 +219,7 @@ Balances for one team are imported from Keka and checked by HR. That team uses L
   - Administrative remote access MUST go only through the provider's browser console, using the person's own AWS login with multi-factor authentication.
   - "Closed to the internet" for the remote-login port means it accepts connections only from the provider's browser-console address ranges, and appears filtered to any other address.
   - The database, the internal app port and metrics MUST NOT be publicly reachable.
-- **FR-010a**: Only the operator's own IAM user holds AWS access to Leavo's resources, with multi-factor authentication (Clarifications 2026-12-23). The backup admin has no AWS login. The account root user MUST NOT be used. Access MUST be removed on the day a holder leaves the role.
+- **FR-010a**: Only the operator's own IAM user holds AWS access to Leavo's resources, with multi-factor authentication (Clarifications 2026-12-23). The backup admin has no AWS login. The server's write-only user (FR-020) has no console access and isn't a login. The account root user MUST NOT be used. Access MUST be removed on the day a holder leaves the role.
 - **FR-010b**: The instance's emergency key MAY be used only when browser SSH is unavailable, and only by the operator or the backup admin. Each use MUST open the remote-login port to the user's own address only for that session, close it afterwards, and record the date, person and reason in the runbook.
 - **FR-011**: Secrets (database password, signing key, email credentials, backup credentials, emergency key) MUST be stored only on the server, readable only by its administrator, and in the company password manager. In the password manager they go in a Leavo production vault that only the operator and the backup admin can read. They MUST NOT be stored in either repository.
 - **FR-011a**: The email credentials and the backup credentials MUST be rotated every 12 months, and whenever a person with access leaves the role. The signing key and database password MUST be rotated if compromise is suspected. Rotating the signing key signs everyone out, so it isn't done on a schedule.
@@ -233,7 +238,7 @@ Balances for one team are imported from Keka and checked by HR. That team uses L
 - **FR-015**: The total monthly AWS cost of running Leavo MUST stay below $20, including any applicable tax.
   - It's judged on the invoice, after any tax shown there.
   - "Leavo's cost" is the cost of resources tagged `project=leavo`, plus untaggable usage of services that only Leavo uses in this account (SES sending in Singapore). If the account runs nothing else, it's the whole bill.
-- **FR-016**: A monthly budget of $20 MUST exist, with email alerts to the operator and the budget holder at a forecast above $15, actual spend above $16 and actual spend above $20. The budget MUST measure the same thing as FR-015: it covers the whole account with taxes included, so tax and SES usage that can't be tagged are counted. If the account is ever shared with other work, the budget becomes filtered on `project=leavo`, with the thresholds divided by 1.09 ($13.75, $14.65 and $18.35) to leave room for tax.
+- **FR-016**: A monthly budget of $20 MUST exist, with email alerts to the operator and the budget holder at a forecast above $13.75, actual spend above $14.65 and actual spend above $18.35. The account is shared with other company work (Clarifications 2026-12-28), so the budget is filtered on `project=leavo`, with taxes included, and its thresholds are the $15, $16 and $20 marks divided by 1.09 to leave room for tax and for SES usage, which can't be tagged.
 - **FR-016a**: Budget alerts trigger no automatic action. Within 2 working days of an alert, the operator MUST find the cause and remove anything not on the allowed list. They MUST then report the cause and the expected month-end figure to the budget holder.
 - **FR-017**: The only paid resources allowed are:
   - one server and its static address
@@ -252,7 +257,7 @@ Balances for one team are imported from Keka and checked by HR. That team uses L
 - **FR-018a**: Snapshots hold the server's secrets, so they MUST be readable only by the people in FR-010a. They MUST NOT be exported, copied to another account or shared.
 - **FR-019**: Every night at 01:30 SGT, a copy of the database and of the uploaded files MUST be stored in a private storage location in the company's account, separate from the server. It is encrypted at rest with keys managed by AWS; no company-managed key is required. Copies MUST be deleted automatically after 35 days.
 - **FR-019a**: Each copy MUST record the Leavo version it was taken from, so it is restored onto that same version.
-- **FR-020**: The identity the server uses for backups SHOULD be able only to add copies, and not read or delete them. **Accepted deviation (2026-12-23)**: Aktivolabs runs with one IAM user, so the server uses the operator's own access key, which can read and delete backups. The key is a second key of that user (never one that was shared in chat or email), lives only in `/opt/leavo/backup.env` (root, mode 600) and the vault, and is rotated under FR-011a. Other installers should keep the write-only user from the deploy kit's `iam-backup-policy.json`.
+- **FR-020**: The identity the server uses for backups MUST be able only to add copies, and not read or delete them: the IAM user `leavo-backup`, with no console access, allowed only `s3:PutObject` under `leavo/` in the backup bucket, SES sending from the Leavo sender, and `cloudwatch:PutMetricData` in `Leavo/Backup`. Its key lives only in `/opt/leavo/backup.env` (root, mode 600) and the vault, also serves as Leavo's SES SMTP credentials, and is rotated under FR-011a. The bucket denies deletes to everyone, and it's versioned, so a copy the server overwrites stays recoverable for at least 7 days (Clarifications 2026-12-28; the 2026-12-23 deviation is withdrawn).
 - **FR-021**: A failed nightly copy MUST be reported to the operator the same day.
 - **FR-021a**: If no copy has succeeded for 26 hours, for any reason, the operator MUST be alerted, without depending on the server being able to send email.
 - **FR-022**: Before go-live, and then every quarter, the operator MUST rebuild Leavo from the copies on a temporary server. The operator confirms the data and sign-in as defined in User Story 4 scenario 4, and deletes that server within 8 hours of creating it. The drill's cost counts toward the $20 cap.
@@ -316,7 +321,7 @@ Balances for one team are imported from Keka and checked by HR. That team uses L
 - **Email provider**: Amazon's email service in the same region is used. The company email is Google Workspace (confirmed 2026-12-18), and its SMTP relay is the fallback if sending approval is slow. A Workspace admin can enable the relay and edit the domain's sender records.
 - **Server size**: the 2 GB Lightsail plan (about $12 a month, including its public address and data allowance) is used, with the 1 GB plan as a fallback if costs need to drop.
 - **Prices**: the cost figures use AWS's published Singapore list prices from December 2026. They are re-checked before anything is created.
-- **Dedicated account**: the AWS account approved for Lightsail runs only Leavo, so the whole bill is Leavo's (FR-015, FR-016). If other work is added later, the budget switches to the tag-filtered form in FR-016.
+- **Shared account** (corrected 2026-12-28): the AWS account is the company's main account, which also holds client data. Leavo's cost is therefore measured by the `project=leavo` tag (FR-015, FR-016), and the server's key is write-only (FR-020).
 - **Tax**: Singapore GST of 9%, if it applies, still keeps the total under $20. Whether it applies is confirmed on the first invoice; the cap is judged after tax either way (FR-015).
 - **Cost growth**: snapshot storage stays under about $3 a month, data transfer stays inside the plan's 3 TB allowance, and email stays under 10,000 messages a month. The budget alerts (FR-016) catch any departure.
 - **1 GB fallback**: moving to the 1 GB plan is considered if the month-end forecast is above $18 for two months in a row, or if the budget holder lowers the cap.

@@ -45,8 +45,11 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
 - [ ] T004 Name the operator and the **backup admin** (FR-010a). **Changed 2026-12-23** (spec Clarifications): no new IAM users. The operator's existing IAM user is the only AWS login, and the backup admin gets none. For that user:
   - confirm **MFA** is on for console sign-in, and that nobody uses the root user
   - have an AWS admin add S3 on `aktivolabs-leavo-backups`, Route 53 health checks, CloudWatch, SNS and Budgets to what it already has (Lightsail and SES; today it is denied SNS, Route 53 and the tagging API)
-  - create a **second access key** for the server (T059) and deactivate any key that has ever been pasted into a chat, email or ticket
+  - ~~create a **second access key** for the server (T059)~~ superseded 2026-12-28: the server uses its own write-only user `leavo-backup` (T059)
+  - deactivate any key that has ever been pasted into a chat, email or ticket, and the operator's second key once the server no longer uses it
   - record both names in the runbook (T090).
+
+  **Outcome (2026-12-28), still open:** the AWS admin gave the operator's user read-only access to the backup bucket, plus SNS, CloudWatch and Route 53 access, and created `leavo-backup` (T059). The account turned out to be the company's main account, which also holds client data (spec Clarifications 2026-12-28). Still to do: MFA on the operator's user; deactivate the pasted key and the second key; the budget (T045).
 - [ ] T005 [P] Create the password-manager vault **"Leavo production"**, readable only by the operator and the backup admin (FR-011). It will hold every secret listed in `contracts/server-env.md`.
 - [X] T006 [P] **SES, ap-southeast-1** (FR-013, FR-014; quickstart B): create the domain identity `aktivolabs.com` with Easy DKIM and the custom MAIL FROM `ses-bounce.aktivolabs.com`. Send the DKIM CNAMEs, the MAIL FROM MX and the SPF TXT records to the DNS admin. Leave the root SPF record unchanged (FR-014a). **Submit the production-access request the same day.** Tag `project=leavo`.
 
@@ -258,6 +261,8 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   Record which path is live in task-002 Notes.
 
   **Outcome (2026-12-24), QA, still open:** SES is live in the sandbox. The SMTP password is derived from a new second access key of the operator's IAM user, created for the server; the key is in `/opt/leavo/backup.env` and its derived credentials in `.env`, both root-only, and both still to be copied into the vault (T005). A test message through `email-smtp.ap-southeast-1.amazonaws.com:465` was accepted. In the sandbox SES delivers to any address on a verified domain, so every aktivolabs.com address gets mail (200 a day, 1 a second); outside addresses don't. Production access is still under review; once granted, nothing on the server changes.
+
+  **Update (2026-12-28):** the SMTP password is now derived from the `leavo-backup` key (T059), and an SMTP login with it succeeded.
 - [ ] T040 [US2] **Deploy** (quickstart D; FR-008, FR-009):
   - put `docker-compose.yml`, the kit from the release and `.env` into `/opt/leavo` (`.env` mode 600, owned by root)
   - set `LEAVO_IMAGE=ghcr.io/aktivolabs/leavo:<exact version>`, `LEAVO_BASE_URL=https://leavo.aktivolabs.com`, `EMAIL_FROM=Leavo <team mailbox>` (the address is in the vault) and the remaining keys from contracts/server-env.md, with secrets generated on the server and copied to the vault
@@ -297,12 +302,11 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
 
 - [ ] T044 [US3] Activate the `project` cost allocation tag in Billing › Cost allocation tags (quickstart B). Tag every Leavo resource created so far with `project=leavo`.
 - [ ] T045 [US3] Create the AWS Budget `leavo-monthly` (FR-016, SC-002; quickstart B.3):
-  - $20 a month on the **whole account**, with **no filter** and **Taxes included** under the advanced options, so tax and SES usage (which can't be tagged) are counted
-  - alerts: forecast > $15, actual > $16 and actual > $20, sent to the operator and the budget holder
-  - turn on Cost Anomaly Detection with an email subscription
+  - $20 a month **filtered on `project=leavo`**, with **Taxes included** under the advanced options. **Changed 2026-12-28**: the account is the company's main account, not Leavo's alone (spec Assumptions)
+  - alerts: forecast > $13.75, actual > $14.65 and actual > $18.35, sent to the operator and the budget holder
   - both recipients confirm.
 
-  Record in task-002 that the account is used only for Leavo (spec Assumptions). If that ever changes, switch to the `project=leavo` filter with thresholds $13.75, $14.65 and $18.35.
+  The AWS admin creates it; the operator sends them the amount, thresholds and recipients.
 - [ ] T046 [US3] Use Tag Editor (all regions, including us-east-1) to list every resource tagged `project=leavo` or created for Leavo. Confirm the list matches FR-017 exactly: one instance, its static IP, automatic snapshots, the bucket, SES, one health check, ≤ 2 alarms plus the Lightsail alarms, ≤ 2 SNS topics, and one custom metric. Tick the T043 items that can be checked now.
 - [ ] T047 [US3] After the first full month (quickstart G.4):
   - record the invoice figure (after tax) and the Cost Explorer figure (tag plus SES) in task-002 and in the cost doc
@@ -376,10 +380,18 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
 - [ ] T057 [US4] **Snapshots** (FR-018, FR-018a): turn on automatic snapshots for `leavo-prod` at **18:00 UTC** (02:00 SGT); Lightsail keeps 7. Confirm that only the operator's IAM user from T004 has Lightsail access. Write "never export, copy or share snapshots" in the runbook.
 
   **Outcome (2026-12-24), still open:** automatic snapshots are on for `leavo-prod` at 18:00 UTC. Still to do: confirm IAM access (T004) and the runbook line (T090).
-- [ ] T058 [US4] **S3** (quickstart F.1; FR-019): create `aktivolabs-leavo-backups` in ap-southeast-1 with Block Public Access on, owner-enforced ownership, SSE-S3 default encryption and versioning off. Add a lifecycle rule to expire `leavo/` after **35 days** (needs the PDPA confirmation from T007). Tag `project=leavo`.
-- [ ] T059 [US4] **Server key** (quickstart F.2; FR-020): **changed 2026-12-23**, no `leavo-backup` user. Put the operator's second access key from T004 in `/opt/leavo/backup.env` (mode 600, root) and save it in the vault. Mark its rotation date as 12 months ahead (FR-011a). This key can read and delete backups and snapshots; that's the accepted deviation in spec FR-020.
-- [ ] T060 [US4] On the server, run `./backup.sh --dry-run`, then `./backup.sh`. Both objects appear under `leavo/YYYY/MM/DD/` with the `-vX.Y.Z` suffix. The AccessDenied check from quickstart F.4 doesn't apply, because the server key isn't write-only (FR-020); instead confirm the dump's object is SSE-S3 encrypted (quickstart F.3).
-- [ ] T061 [US4] Install the units: `cp leavo-backup.service leavo-backup.timer /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now leavo-backup.timer`. Check that `systemctl list-timers` shows the next run at 17:30 UTC.
+- [X] T058 [US4] **S3** (quickstart F.1; FR-019): create `aktivolabs-leavo-backups` in ap-southeast-1 with Block Public Access on, owner-enforced ownership, SSE-S3 default encryption and versioning off. Add a lifecycle rule to expire `leavo/` after **35 days** (needs the PDPA confirmation from T007). Tag `project=leavo`.
+
+  **Outcome (2026-12-28):** the AWS admin created the bucket with Block Public Access, owner-enforced ownership, SSE-S3 and the `project=leavo` tag, but with versioning **on**, which can't be turned off again. Its lifecycle rules expire `leavo/` after 35 days, delete noncurrent versions after 1 day and remove expired delete markers. Requested from the admin: noncurrent versions kept 7 days (FR-020), and a bucket policy denying deletes to everyone. The 35 days still need T007's PDPA confirmation.
+- [ ] T059 [US4] **Server key** (quickstart F.2; FR-020): **changed 2026-12-28**, back to a write-only user. The AWS admin creates `leavo-backup` with no console access, only `s3:PutObject` under `leavo/`, `ses:SendEmail` and `ses:SendRawEmail` from the Leavo sender, and `cloudwatch:PutMetricData` in `Leavo/Backup`. Put its key in `/opt/leavo/backup.env` (mode 600, root), derive Leavo's SMTP password from it (quickstart B.6), and save it in the vault. Mark its rotation date as 12 months ahead (FR-011a).
+
+  **Outcome (2026-12-28), still open:** the key is in `/opt/leavo/backup.env` and the SMTP password derived from it is in `.env`; the old files were kept as `.bak-*` copies, to delete once the operator's second key is deactivated. With this key, listing, reading and deleting in the bucket are refused, and an SMTP login succeeds. Still to do: save the key in the vault (T005) and record its rotation date.
+- [X] T060 [US4] On the server, run `./backup.sh --dry-run`, then `./backup.sh`. Both objects appear under `leavo/YYYY/MM/DD/` with the `-vX.Y.Z` suffix. Run the AccessDenied check from quickstart F.4 with the server key, and confirm the dump's object is SSE-S3 encrypted (quickstart F.3).
+
+  **Outcome (2026-12-28):** the dry run and the real run both succeeded; `leavo-db-2026-12-28-v0.1.3.dump` and `leavo-uploads-2026-12-28-v0.1.3.tgz` are under `leavo/2026/12/28/`, both SSE-S3, and the metric was published. The server key's list, read and delete attempts were all refused. With the operator's read-only access both objects downloaded: the dump starts with `PGDMP` and the archive is a valid tarball.
+- [X] T061 [US4] Install the units: `cp leavo-backup.service leavo-backup.timer /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now leavo-backup.timer`. Check that `systemctl list-timers` shows the next run at 17:30 UTC.
+
+  **Outcome (2026-12-28):** the timer is enabled and active, and `systemd-analyze verify` passes for the service. `list-timers` shows the first run at 17:31:37 UTC, inside the timer's 2-minute random delay.
 - [ ] T062 [US4] **Failure test** (FR-021): set a wrong `BACKUP_BUCKET` temporarily and run `./backup.sh`. It exits 5 and the failure email reaches the operator the same day. Restore the correct value.
 - [ ] T063 [US4] **Missing-copy alarm** (FR-021a; quickstart F.3a), in ap-southeast-1:
   - create the SNS topic `leavo-alerts-sg` with the operator and the budget holder subscribed, and both confirmed
@@ -387,6 +399,8 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   - tag both `project=leavo`.
 
   After the next successful run the alarm is OK.
+
+  **Outcome (2026-12-28), still open:** `leavo-alerts-sg` and `leavo-backup-missing` exist as specified, both tagged `project=leavo`; the team mailbox is subscribed, pending confirmation. The alarm was created after the first backup's datapoint and hadn't been evaluated yet. Still to do: confirm the subscription, subscribe and confirm the budget holder, and see the alarm go to OK.
 - [ ] T064 [US4] **Missing-copy test**: in a quiet week, disable the timer. About 26 hours after the last success, the `leavo-backup-missing` email arrives. Re-enable the timer and confirm the alarm returns to OK after the next run.
 - [ ] T065 [US4] **Restore drill, S3 route** (SC-006, FR-022; quickstart F.7). Time it.
   1. Create `leavo-restore-YYYYMMDD` (2 GB, tagged `project=leavo`).
