@@ -459,6 +459,8 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
 - [ ] T068 [P] [US5] **Lightsail alarms** (FR-023): on `leavo-prod`, add CPUUtilization > 80% for 10 minutes and StatusCheckFailed ≥ 1, with email notification to the operator, and confirm the contact.
 
   **Outcome (2026-12-29), still open:** `leavo-prod-cpu-high` (CPUUtilization > 80, 2 of 2 five-minute periods) and `leavo-prod-status-check` (StatusCheckFailed ≥ 1, one five-minute period) exist, emailing on ALARM and OK; missing data isn't breaching. Lightsail alarms can't be tagged. The team mailbox is the Lightsail email contact in ap-southeast-1, pending verification. Still to do: verify the contact, then the simulations (T070).
+
+  **Update (2026-12-29):** the operator verified the Lightsail email contact. Still to do: the simulations (T070).
 - [ ] T069 [P] [US5] **Readiness** (FR-024; quickstart E):
   - SNS topic `leavo-alerts` in us-east-1, with the operator and the budget holder confirmed
   - Route 53 health check `leavo-prod-readyz`: endpoint by IP (static IP), HTTP, port 80, path `/readyz`, host name `leavo.aktivolabs.com`, every 30 s, threshold 3, no optional features, tagged `project=leavo`
@@ -472,6 +474,8 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   - `leavo-prod-readyz-down` alarms on `HealthCheckStatus` below 1 for one minute (missing data breaching), on ALARM and OK. It's OK.
   - **Changed:** the health check sends no host name. With the host name, the kit's Caddyfile answered `http://HOST/readyz` with a redirect to HTTPS, against contracts/network-surface.md. The kit is fixed, `verify.sh` now checks it (`host-readyz`), and the fix is live on the server (T040). Requests by IP were never affected, so the health check can stay as it is.
   - Still to do: confirm the subscription, add the budget holder, check the bill after a day, and the simulations (T070).
+
+  **Update (2026-12-29):** the operator confirmed the team mailbox's subscription to `leavo-alerts`. Still to do: add and confirm the budget holder, check the bill after a day, and the simulations (T070).
 - [ ] T070 [US5] Run the simulations from T067 after 20:00 SGT, with notice per FR-030. Every alarm and OK email arrives. Record the times in the runbook.
 
 **Checkpoint**: US5 is complete.
