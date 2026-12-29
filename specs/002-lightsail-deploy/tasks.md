@@ -412,6 +412,8 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   **Outcome (2026-12-28), still open:** `leavo-alerts-sg` and `leavo-backup-missing` exist as specified, both tagged `project=leavo`; the team mailbox is subscribed, pending confirmation. The alarm was created after the first backup's datapoint and hadn't been evaluated yet. Still to do: confirm the subscription, subscribe and confirm the budget holder, and see the alarm go to OK.
 
   **Update (2026-12-29):** the first nightly run by the timer succeeded, and the alarm is OK. Still to do: confirm the subscriptions.
+
+  **Update (2026-12-29), later:** the operator confirmed the team mailbox's subscription to `leavo-alerts-sg`, so a missed backup now emails it. Still to do: subscribe and confirm the budget holder.
 - [ ] T064 [US4] **Missing-copy test**: in a quiet week, disable the timer. About 26 hours after the last success, the `leavo-backup-missing` email arrives. Re-enable the timer and confirm the alarm returns to OK after the next run.
 - [ ] T065 [US4] **Restore drill, S3 route** (SC-006, FR-022; quickstart F.7). Time it.
   1. Create `leavo-restore-YYYYMMDD` (2 GB, tagged `project=leavo`).
