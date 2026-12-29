@@ -62,8 +62,9 @@ Exit code 0 only if **every** check passes. Each check prints `PASS <name>` or `
 | 2 | Certificate | valid for HOST, with more than 14 days left (skipped with `--insecure`) |
 | 3 | `http://HOST/` | 308 with `Location: https://HOST/` |
 | 4 | `http://IP/readyz` | 200 (the health-check path) |
-| 5 | `https://HOST/metrics` | 404 |
-| 6 | Ports | `docker compose ps --format json` shows no published port other than caddy's 80 and 443 |
-| 7 | Version | `docker compose exec leavo leavo --version`, or the image tag, matches `LEAVO_IMAGE` |
+| 5 | `http://HOST/readyz` | 200, not a redirect (a health check that sends the host name) |
+| 6 | `https://HOST/metrics` | 404 |
+| 7 | Ports | `docker compose ps --format json` shows no published port other than caddy's 80 and 443 |
+| 8 | Version | `docker compose exec leavo leavo --version`, or the image tag, matches `LEAVO_IMAGE` |
 
 The outside port scan (`nmap -Pn -p- <static-ip>` from a laptop) is a manual step in `quickstart.md`.

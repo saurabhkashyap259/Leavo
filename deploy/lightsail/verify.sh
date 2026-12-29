@@ -73,12 +73,18 @@ else
   else fail ip-readyz "http://$IP/readyz returned ${code:-no answer}"; fi
 fi
 
-# 5. Metrics are not reachable from outside.
+# 5. Readiness over plain HTTP by host name (a health check that sends the host name). Caddy
+# redirects a named host to HTTPS unless the Caddyfile gives that host its own HTTP site.
+code="$(curl "${curl_opts[@]}" -o /dev/null -w '%{http_code}' "http://$HOST/readyz" 2>/dev/null)"
+if [[ "$code" == 200 ]]; then pass host-readyz
+else fail host-readyz "http://$HOST/readyz returned ${code:-no answer}, expected 200"; fi
+
+# 6. Metrics are not reachable from outside.
 code="$(curl "${curl_opts[@]}" -o /dev/null -w '%{http_code}' "https://$HOST/metrics" 2>/dev/null)"
 if [[ "$code" == 404 ]]; then pass metrics
 else fail metrics "https://$HOST/metrics returned ${code:-no answer}, expected 404"; fi
 
-# 6. Only Caddy publishes ports, and only 80 and 443.
+# 7. Only Caddy publishes ports, and only 80 and 443.
 published="$(docker compose ps --format json 2>/dev/null | python3 -c '
 import json, sys
 text = sys.stdin.read().strip()
@@ -93,7 +99,7 @@ if [[ -z "$published" ]]; then fail ports "could not read published ports from d
 elif [[ -n "$unexpected" ]]; then fail ports "unexpected published ports: ${unexpected% }"
 else pass ports; fi
 
-# 7. The running version matches LEAVO_IMAGE's tag (exact X.Y.Z, or the X / X.Y it tracks).
+# 8. The running version matches LEAVO_IMAGE's tag (exact X.Y.Z, or the X / X.Y it tracks).
 running="$(docker compose exec -T leavo leavo --version 2>/dev/null | awk '{print $NF}')"
 tag="${IMAGE##*:}"
 [[ "$IMAGE" == *:* && "$tag" != */* ]] || tag=""
