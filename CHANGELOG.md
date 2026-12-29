@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.4](https://github.com/saurabhkashyap259/Leavo/compare/v0.1.3...v0.1.4) (2026-12-29)
+
+
+### Bug Fixes
+
+* **kit:** answer /readyz over plain HTTP by host name, not only by IP ([#29](https://github.com/saurabhkashyap259/Leavo/issues/29)) ([4b80559](https://github.com/saurabhkashyap259/Leavo/commit/4b80559130e19e0733d62d47c881b0dc1a77a22c))
+
 ## [0.1.3](https://github.com/saurabhkashyap259/Leavo/compare/v0.1.2...v0.1.3) (2026-12-21)
 
 
