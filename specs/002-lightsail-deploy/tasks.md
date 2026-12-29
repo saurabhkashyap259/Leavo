@@ -401,6 +401,8 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   After the next successful run the alarm is OK.
 
   **Outcome (2026-12-28), still open:** `leavo-alerts-sg` and `leavo-backup-missing` exist as specified, both tagged `project=leavo`; the team mailbox is subscribed, pending confirmation. The alarm was created after the first backup's datapoint and hadn't been evaluated yet. Still to do: confirm the subscription, subscribe and confirm the budget holder, and see the alarm go to OK.
+
+  **Update (2026-12-29):** the first nightly run by the timer succeeded, and the alarm is OK. Still to do: confirm the subscriptions.
 - [ ] T064 [US4] **Missing-copy test**: in a quiet week, disable the timer. About 26 hours after the last success, the `leavo-backup-missing` email arrives. Re-enable the timer and confirm the alarm returns to OK after the next run.
 - [ ] T065 [US4] **Restore drill, S3 route** (SC-006, FR-022; quickstart F.7). Time it.
   1. Create `leavo-restore-YYYYMMDD` (2 GB, tagged `project=leavo`).
@@ -411,6 +413,19 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   6. **Delete the instance within 8 hours.**
 
   Record the duration (< 1 hour) in the runbook.
+
+  **Outcome (2026-12-29), passed except the attachment check; still open:**
+  - **Source:** the 2026-12-28 nightly dump and archive (v0.1.3), taken after HR's setup. Production had been reset the same day, so the counts were compared with the dump itself, counted on the operator's laptop with `pg_restore -f - --data-only`.
+  - **Duration:** about 10 minutes from download to the admin signing in, including the fix below.
+  - **Gap found and fixed:** on a new server `pg_restore` stopped with `role "leavo_app" does not exist`, because a dump holds no roles. `operate/backup-restore.md` now creates the role before restoring.
+  - **Results:**
+    - `verify.sh --insecure`: 7 of 7 pass.
+    - Counts match the dump: users, leave requests, ledger entries, organisations, leave types, holidays, audit log.
+    - All 4 balances match.
+    - The recovery login signs an admin in and lands on `/admin`.
+    - Settings on the drill: jobs off and email pointed nowhere, so the restored copy sent nothing.
+  - **Not covered:** an attachment, because no files had been uploaded yet. Repeat this check in the next drill once HR has uploaded one.
+  - **Instance:** the operator's IAM user is denied `lightsail:DeleteInstance`. The drill instance was wiped, stopped and its ports closed; the account admin deletes it.
 - [ ] T066 [US4] **Restore drill, snapshot route** (SC-006; quickstart F.8): create an instance from the latest automatic snapshot, run `./verify.sh --insecure --ip <its IP>`, check the same counts, and delete it within 8 hours. Record the result.
 
 **Checkpoint**: US4 is complete. Both recovery routes are proven, and failures and gaps alert the operator.
