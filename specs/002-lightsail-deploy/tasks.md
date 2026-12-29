@@ -272,6 +272,13 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   - `./verify.sh` prints 8 × PASS.
 
   **Outcome (2026-12-24), QA deploy, still open:** the v0.1.3 kit and `.env` are in `/opt/leavo` (`.env` mode 600, root), installed over SSH with a short-lived key and port 22 opened to one IP for the session, then closed again (checked). For QA, `LEAVO_IMAGE` is the public upstream `ghcr.io/saurabhkashyap259/leavo:0.1.3`, the same code as the company build; switch to `ghcr.io/aktivolabs/leavo:<version>` once T024's pull token exists. Secrets were generated for the deploy and are only on the server until the vault exists. `verify.sh` printed 7 × PASS; from outside, `/readyz` answers 200 with a valid Let's Encrypt certificate and `/metrics` returns 404. Still to do: the company image, the vault copy, and T041's full `nmap` scan. No backups run yet (US4), so QA data is disposable.
+
+  **Update (2026-12-29), still open:**
+  - The fixed Caddyfile (plain HTTP answers `/readyz` by host name too) and the 8-check `verify.sh` are on the server. Both were copied over SSH, with port 22 open to one IP for the session.
+  - The previous copies are kept as `*.bak-20261229T154321Z` in `/opt/leavo`.
+  - Caddy was reloaded in place, with no restart and no downtime. `verify.sh` printed 8 × PASS.
+  - From outside, `http://HOST/readyz` and `https://HOST/readyz` answer 200 and `http://HOST/` redirects with 308. The readiness alarm stayed OK.
+  - Port 22 is back to `lightsail-connect` only (checked).
 - [ ] T041 [US2] **Outside checks** (SC-007): from a laptop on a non-AWS network, run `nmap -Pn -p- <static IP>`. Only 80 and 443 are open, 22 is filtered, and nothing else answers. Check `https://leavo.aktivolabs.com/metrics` returns 404 and the certificate is valid. Record the output in task-002 Notes.
 - [ ] T042 [US2] **First-time setup** (FR-027; quickstart D):
   - run `docker compose exec leavo leavo setup-token` and give the token to the HR admin, who completes the wizard: organisation Aktivolabs, domain `aktivolabs.com`, time zone Asia/Singapore, the Head of HR as first admin, and HR's confirmed policies and holidays
@@ -463,7 +470,7 @@ The repository root holds `crates/`, `web/`, `scripts/`, `docs/book/src/`, `.git
   - `leavo-alerts` exists in us-east-1, tagged `project=leavo`, with the team mailbox subscribed, pending confirmation.
   - `leavo-prod-readyz` checks `http://<static IP>/readyz` every 30 s with threshold 3, tagged `project=leavo`. All 15 checkers saw 200.
   - `leavo-prod-readyz-down` alarms on `HealthCheckStatus` below 1 for one minute (missing data breaching), on ALARM and OK. It's OK.
-  - **Changed:** the health check sends no host name. With the host name, the kit's Caddyfile answered `http://HOST/readyz` with a redirect to HTTPS, against contracts/network-surface.md. The kit is fixed and `verify.sh` now checks it (`host-readyz`). Requests by IP were never affected, so the health check can stay as it is.
+  - **Changed:** the health check sends no host name. With the host name, the kit's Caddyfile answered `http://HOST/readyz` with a redirect to HTTPS, against contracts/network-surface.md. The kit is fixed, `verify.sh` now checks it (`host-readyz`), and the fix is live on the server (T040). Requests by IP were never affected, so the health check can stay as it is.
   - Still to do: confirm the subscription, add the budget holder, check the bill after a day, and the simulations (T070).
 - [ ] T070 [US5] Run the simulations from T067 after 20:00 SGT, with notice per FR-030. Every alarm and OK email arrives. Record the times in the runbook.
 
