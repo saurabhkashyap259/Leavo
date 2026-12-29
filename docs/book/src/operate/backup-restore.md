@@ -30,11 +30,18 @@ docker compose down
 docker compose up -d db
 docker compose exec -T db dropdb -U leavo leavo
 docker compose exec -T db createdb -U leavo leavo
-docker compose exec -T db pg_restore -U leavo -d leavo < leavo-2026-11-26.dump
+docker compose exec -T db psql -U leavo -d postgres -c \
+  "DO \$\$ BEGIN CREATE ROLE leavo_app NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END \$\$;"
+docker compose exec -T db pg_restore --exit-on-error -U leavo -d leavo < leavo-2026-11-26.dump
 docker run --rm -v leavo_uploads:/data -v "$PWD":/backup alpine \
   sh -c 'rm -rf /data/* && tar xzf /backup/uploads-2026-11-26.tgz -C /data'
 docker compose up -d
 ```
+
+The `CREATE ROLE` line matters on a **new** server. A dump holds the database but not Postgres
+roles, and Leavo's tables grant access to the `leavo_app` role, which Leavo normally creates the
+first time it starts. Without it, `pg_restore` stops with `role "leavo_app" does not exist`. On
+the server the dump came from, the role already exists and the line does nothing.
 
 Without the original secret key the restore still works, but everyone must sign in again and
 unused sign-in codes and email links stop working.
